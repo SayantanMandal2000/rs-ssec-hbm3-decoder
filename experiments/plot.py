@@ -34,6 +34,7 @@ plt.rcParams.update(
         "axes.spines.top": False,
         "axes.spines.right": False,
         "svg.fonttype": "none",
+        "svg.hashsalt": "rs-ssec",
     }
 )
 COL = {"correct": "#9AA3AF", "recovered": "#1E8449", "DUE": "#E0A43A", "SDC": "#C0392B"}

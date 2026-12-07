@@ -66,14 +66,14 @@
       19
     ]
   },
-  "runtime_s": 3.1,
+  "runtime_s": 3.4,
   "provenance": {
     "config_sha256": "760402366bfde930",
-    "git_commit": "ce92962",
+    "git_commit": "28c1c0b",
     "git_dirty": false,
     "python": "3.13.18",
     "numpy": "2.5.3",
     "platform": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
-    "utc": "2026-12-07T18:25:57Z"
+    "utc": "2026-12-07T18:33:51Z"
   }
 }
