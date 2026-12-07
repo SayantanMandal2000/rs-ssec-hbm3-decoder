@@ -1,6 +1,6 @@
 # Self-Checking RS(19,17) SSEC Decoder for HBM3
 
-[![CI](https://github.com/<your-github-username>/rs-ssec-hbm3-decoder/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-github-username>/rs-ssec-hbm3-decoder/actions/workflows/ci.yml)
+[![CI](https://github.com/<sayantan-github-username>/rs-ssec-hbm3-decoder/actions/workflows/ci.yml/badge.svg)](https://github.com/<sayantan-github-username>/rs-ssec-hbm3-decoder/actions/workflows/ci.yml)
 ![RTL: Verilog-2005](https://img.shields.io/badge/RTL-Verilog--2005-blue)
 ![Verification: cocotb | SVA | pytest](https://img.shields.io/badge/verif-cocotb%20%7C%20SVA%20%7C%20pytest-blue)
 ![Reproducible](https://img.shields.io/badge/artifact-reproducible-brightgreen)
@@ -109,7 +109,7 @@ rs-ssec-hbm3-decoder/
 ## Quick start
 
 ```bash
-git clone https://github.com/<your-github-username>/rs-ssec-hbm3-decoder.git && cd rs-ssec-hbm3-decoder
+git clone https://github.com/<sayantan-github-username>/rs-ssec-hbm3-decoder.git && cd rs-ssec-hbm3-decoder
 make install        # model + test, experiment and cocotb extras
 make test           # 65 model tests in seconds
 make sim            # RTL regression (Icarus Verilog)
@@ -166,7 +166,7 @@ Details and open items: [docs/verification.md](docs/verification.md).
   title  = {A Self-Checking, Area-Efficient Single-Symbol-Correcting Reed--Solomon Decoder for {HBM3}},
   year   = {2026},
   note   = {Coding Theory \& Practice project, BITS Pilani Hyderabad Campus},
-  howpublished = {\url{https://github.com/<your-github-username>/rs-ssec-hbm3-decoder}}
+  howpublished = {\url{https://github.com/<sayantan-github-username>/rs-ssec-hbm3-decoder}}
 }
 ```
 

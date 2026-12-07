@@ -39,24 +39,28 @@ Bump the version in `pyproject.toml` and `CHANGELOG.md`, and tag `vX.Y.Z` to rel
 
 ### One-time setup
 
-**1. Riya creates the GitHub repo and pushes** (the repo starts under her account):
+**1. Sayantan creates the GitHub repo and pushes** (the repo lives under his account;
+the author emails are already set on the history):
 
 ```bash
 cd rs-ssec-hbm3-decoder
-git config user.name  "Riya Das"
-git config user.email "<riya-github-noreply-email>"      # GitHub → Settings → Emails
-scripts/fix_authorship.sh "<riya-email>" "<sayantan-email>"   # put real emails on the existing commits
-gh repo create rs-ssec-hbm3-decoder --public --source . --push   # or: git remote add origin … && git push -u origin main --tags
+git config user.name  "Sayantan Mandal"
+git config user.email "sayantanmandalpiku@gmail.com"
+gh repo create rs-ssec-hbm3-decoder --public --source . --push
 git push origin --tags
-gh api -X PUT repos/<riya-github-username>/rs-ssec-hbm3-decoder/collaborators/<sayantan-github-username> -f permission=maintain
+gh api -X PUT repos/<sayantan-github-username>/rs-ssec-hbm3-decoder/collaborators/<riya-github-username> -f permission=maintain
 ```
 
-**2. Sayantan accepts the invitation** (e-mail or github.com/notifications), then:
+Without `gh`: create an empty repo on github.com (no README, licence or .gitignore), then
+`git remote add origin https://github.com/<sayantan-github-username>/rs-ssec-hbm3-decoder.git && git push -u origin main --tags`,
+and add Riya under Settings → Collaborators.
+
+**2. Riya accepts the invitation** (e-mail or github.com/notifications), then:
 
 ```bash
-git clone https://github.com/<riya-github-username>/rs-ssec-hbm3-decoder.git && cd rs-ssec-hbm3-decoder
-git config user.name  "Sayantan Mandal"
-git config user.email "<sayantan-github-noreply-email>"
+git clone https://github.com/<sayantan-github-username>/rs-ssec-hbm3-decoder.git && cd rs-ssec-hbm3-decoder
+git config user.name  "Riya Das"
+git config user.email "riyadasmailbox6@gmail.com"
 make install && pre-commit install
 ```
 
@@ -67,7 +71,7 @@ commits are never misattributed. Check before the first commit:
 **3. Protect `main`** (either maintainer, once CI has run at least once):
 
 ```bash
-gh api -X PUT repos/<riya-github-username>/rs-ssec-hbm3-decoder/branches/main/protection --input - <<'JSON'
+gh api -X PUT repos/<sayantan-github-username>/rs-ssec-hbm3-decoder/branches/main/protection --input - <<'JSON'
 {
   "required_status_checks": {"strict": true, "contexts": [
     "Model, theorems, generated files (3.9)", "Model, theorems, generated files (3.12)",
