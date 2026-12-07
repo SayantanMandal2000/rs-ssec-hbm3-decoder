@@ -1,0 +1,57 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{xr/.style={draw, circle, line width=0.6pt, minimum size=4.6mm, inner sep=0pt}}
+% ---------------- (a) independent
+\node[lbl, anchor=west, font=\footnotesize\bfseries] at (0,40) {(a) Paper mapping};
+\node (s1a) at (2,18) {$S_1$};
+\foreach \k/\t/\y in {1/{\times\alpha^{0}}/34, 2/{\times\alpha^{1}}/26, 4/{\times\alpha^{16}}/12, 5/{\times\alpha^{-1}}/4, 7/{\times\alpha^{-16}}/-10} {
+  \node[blk, minimum width=17mm, minimum height=6mm, inner sep=1pt] (a\k) at (30,\y) {$\t$};
+  \draw[bus] (12,18) |- (a\k.west);
+  \draw[bus] (a\k.east) -- ++(8,0);
+}
+\node at (30,19.5) {$\vdots$}; \node at (30,-2.5) {$\vdots$};
+\draw[bus] (s1a) -- (12,18);
+\fill (12,18) circle (0.7pt);
+\node[lbl, align=center] at (30,-19) {34 independent XOR networks\\\textbf{1{,}667 XOR2}, depth 4};
+\node[lbl, right] at (46.5,34) {loc$_0$};
+\node[lbl, right] at (46.5,12) {loc$_{16}$};
+\node[lbl, right] at (46.5,4) {mag$_1$};
+\node[lbl, right] at (46.5,-10) {mag$_{16}$};
+% ---------------- (b) shared
+\node[lbl, anchor=west, font=\footnotesize\bfseries] at (62,40) {(b) Mod 1: shared CSE network};
+\node (s1b) at (64,12) {$S_1$};
+\node[mod, minimum width=20mm, minimum height=44mm] (sh) at (88,12) {Shared\\terms\\[2pt]\scriptsize $t_k=a\oplus b$\\\scriptsize (pairs of $S_1$\\\scriptsize bits or terms)};
+\node[mod, minimum width=22mm, minimum height=44mm] (tr) at (118,12) {Depth-\\balanced\\output\\trees\\[2pt]\scriptsize 544 bits};
+\draw[bus] (s1b) -- (sh.west);
+\bw{(71,12)}{16}
+\draw[bus] (sh.east) -- (tr.west);
+
+\draw[bus] (68,12) |- ([yshift=-16mm]tr.west);
+\fill (68,12) circle (0.7pt);
+\node[lbl, align=center] at (103,-19) {one network for all 34 products\\\textbf{165 XOR2} ($-90.1\%$), depth 5};
+\draw[bus] ([yshift=12mm]tr.east) -- ++(7,0) node[right, lbl] {loc$_{0\ldots16}$};
+\draw[bus] ([yshift=-12mm]tr.east) -- ++(7,0) node[right, lbl] {mag$_{0\ldots16}$};
+% ---------------- (c) example
+\node[lbl, anchor=west, font=\footnotesize\bfseries] at (0,-30) {(c) Sharing example};
+\node[lbl, anchor=west] at (0,-36) {$y_0=a\oplus b\oplus c,\; y_1=a\oplus b\oplus d$};
+\node[lbl, anchor=west] at (0,-42) {independent: 4 XOR2 \quad shared $t=a\oplus b$: 3 XOR2};
+\node[lbl] (ea) at (66,-34) {$a$}; \node[lbl] (eb) at (66,-40) {$b$};
+\node[lbl] (ec) at (66,-46) {$c$}; \node[lbl] (ed) at (66,-52) {$d$};
+\node[xr, draw=modc] (et) at (78,-37) {$\oplus$};
+\node[xr] (e0) at (92,-40) {$\oplus$}; \node[xr] (e1) at (92,-50) {$\oplus$};
+\draw[sig] (ea) -- (et); \draw[sig] (eb) -- (et);
+\draw[sig] (et) -- (e0); \draw[sig] (et) -- (e1);
+\draw[sig] (ec) -- (e0); \draw[sig] (ed) -- (e1);
+\draw[sig] (e0) -- ++(8,0) node[right, lbl] {$y_0$};
+\draw[sig] (e1) -- ++(8,0) node[right, lbl] {$y_1$};
+\node[lbl, modc, above] at (et.north) {$t$};
+% ---------------- (d) algorithm
+\node[lbl, anchor=west, font=\footnotesize\bfseries] at (0,-62) {(d) Generator flow (\texttt{gen\_cse\_bank.py})};
+\foreach \i/\t/\x in {1/{GF equations\\$C\alpha^{k}$ columns}/14, 2/{544 XOR rows\\over $S_1$ bits}/44, 3/{greedy pair\\sharing [4]}/74, 4/{balanced trees\\+ Verilog}/104, 5/{exhaustive check\\65{,}536 inputs}/134} {
+  \node[blk, minimum width=24mm, minimum height=10mm] (g\i) at (\x,-73) {\scriptsize\t};
+}
+\foreach \i/\j in {1/2,2/3,3/4,4/5} \draw[sig] (g\i) -- (g\j);
+\end{tikzpicture}
+\end{document}

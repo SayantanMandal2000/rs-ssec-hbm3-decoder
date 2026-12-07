@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  model:
+    name: Reference model and generated files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -e ".[test]"
+      - name: Model tests (all testbench vectors, headline numbers, generated-file freshness)
+        run: python -m pytest
+      - name: Results are up to date
+        run: |
+          python scripts/export_results.py > /dev/null
+          git diff --exit-code results/
+
+  rtl-sim:
+    name: RTL regression (Icarus Verilog)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: sim/run.sh -t iverilog
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-logs
+          path: build/sim/
+
+  lint:
+    name: Verilator lint
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y verilator
+      - run: make lint

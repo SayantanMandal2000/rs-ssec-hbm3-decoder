@@ -1,0 +1,27 @@
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath}
+\usepackage[american,siunitx]{circuitikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric,shapes.misc,decorations.markings,patterns}
+\definecolor{modc}{RGB}{14,53,178}     % proposed modifications
+\definecolor{modf}{RGB}{234,240,252}
+\definecolor{flt}{RGB}{200,100,20}     % fault / retry
+\definecolor{fltf}{RGB}{252,234,212}
+\definecolor{okc}{RGB}{30,132,73}
+\tikzset{
+  >={Latex[length=1.8mm,width=1.3mm]},
+  every node/.style={font=\footnotesize},
+  blk/.style={draw, line width=0.6pt, fill=gray!7, minimum height=9mm, minimum width=16mm, align=center, inner sep=2pt},
+  mod/.style={blk, draw=modc, fill=modf},
+  fblk/.style={blk, draw=flt, fill=fltf},
+  reg/.style={draw, line width=0.6pt, fill=white, minimum height=9mm, minimum width=7mm, align=center, inner sep=1pt,
+     path picture={\draw[line width=0.5pt] ([xshift=-1.2mm]path picture bounding box.south) -- ++(1.2mm,1.4mm) -- ++(1.2mm,-1.4mm);}},
+  bus/.style={->, line width=1.0pt},
+  sig/.style={->, line width=0.5pt},
+  ctl/.style={->, line width=0.5pt, densely dashed},
+  lbl/.style={font=\scriptsize, inner sep=1pt},
+  grp/.style={draw, densely dashed, line width=0.5pt, rounded corners=2pt, inner sep=3mm},
+}
+% bus-width tick: \bw{(coordinate)}{label}
+\newcommand{\bw}[2]{\draw[line width=0.5pt] ($#1+(-0.8mm,-1.1mm)$) -- ($#1+(0.8mm,1.1mm)$); \node[lbl, above=0.4mm] at #1 {#2};}
+\newcommand{\bwv}[2]{\draw[line width=0.5pt] ($#1+(-1.1mm,-0.8mm)$) -- ($#1+(1.1mm,0.8mm)$); \node[lbl, right=0.6mm] at #1 {#2};}

@@ -1,0 +1,22 @@
+# build outputs
+build/
+syn/vivado/reports/
+*.vvp
+# Vivado / xsim
+.Xil/
+xsim.dir/
+*.jou
+*.log
+*.pb
+*.wdb
+*.str
+vivado*.backup.*
+# LaTeX
+docs/figures/src/*.aux
+docs/figures/src/*.log
+docs/figures/src/*.pdf
+# Python
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.venv/

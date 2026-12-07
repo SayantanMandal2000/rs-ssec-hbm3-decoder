@@ -1,0 +1,42 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\node[blk, minimum height=30mm, minimum width=22mm] (syn) at (0,0) {Syndrome\\calculation\\[2pt]\scriptsize Horner,\\\scriptsize fully parallel};
+\node[blk, minimum width=36mm, minimum height=14mm] (loc) at (48,9) {Error-location vector\\[1pt]\scriptsize $l_i=\mathrm{NOR}\!\left(S_1\alpha^{i}\oplus S_2\right)$};
+\node[blk, minimum width=36mm, minimum height=14mm] (mag) at (48,-13) {Error magnitude\\[1pt]\scriptsize $e_i=l_i\cdot S_1\alpha^{-i}$};
+\node[draw, circle, line width=0.6pt, minimum size=6.5mm, inner sep=0pt] (x) at (82,-13) {\large$\oplus$};
+% input
+\node (r) at (-30,0) {$r(x)$};
+\draw[bus] (r) -- (syn.west);
+\bw{(-15,0)}{304}
+% S1 and S2
+\draw[bus] (11,12) -- (30,12);
+\node[lbl,above] at (16,12.6) {$S_1$};
+\bw{(23,12)}{16}
+\fill (20,12) circle (0.7pt);
+\draw[bus] (20,12) |- (30,-13);
+\draw[bus] (11,6) -- (30,6);
+\node[lbl,below] at (16,5.4) {$S_2$};
+\bw{(25,6)}{16}
+% L
+\draw[bus] (48,2) -- (48,-6);
+\node[lbl,left] at (47.2,-2) {$L$};
+\bwv{(48,-2)}{17}
+% e and c
+\draw[bus] (66,-13) -- (x.west);
+\node[lbl,below] at (73,-14.2) {$e(x)$};
+\bw{(73,-13)}{272}
+\draw[bus] (x.east) -- (100,-13) node[right]{$c(x)$};
+\bw{(92,-13)}{272}
+% bypass of data symbols
+\fill (-20,0) circle (0.7pt);
+\draw[bus] (-20,0) -- (-20,-30) -| (x.south);
+\node[lbl,above] at (30,-29.4) {$r[271{:}0]$ (17 data symbols)};
+% group and notes
+\begin{scope}[on background layer]
+\node[grp, fit=(loc)(mag), inner sep=2.5mm, label={[lbl]above:17 position cells $i=0\ldots16$ (Fig.~2)}] {};
+\end{scope}
+\node[lbl, align=center] at (40,-35.5) {34 constant multipliers (17 location + 17 magnitude) \textbullet\ no GF inverse, no LUT \textbullet\ purely combinational};
+\end{tikzpicture}
+\end{document}

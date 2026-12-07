@@ -1,0 +1,18 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\usepackage{pgfplots}\pgfplotsset{compat=1.17}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[ybar, width=95mm, height=60mm, bar width=9mm, ymin=0, ymax=4800,
+  symbolic x coords={34,38,54}, xtick=data, enlarge x limits=0.3,
+  xticklabels={{34 products\\RS(19,17), $K{=}17$\\\textcolor{modc}{$-90.1\,\%$}}, {38 products\\RS(19,17), $N_{pos}{=}19$\\\textcolor{modc}{$-91.1\,\%$}}, {54 products\\RS(29,27)\\\textcolor{modc}{$-92.9\,\%$}}},
+  xticklabel style={align=center}, axis lines*=left, ymajorgrids, grid style={gray!20},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize},
+  ylabel={XOR2 gates}, nodes near coords, every node near coord/.append style={font=\scriptsize},
+  legend style={font=\scriptsize, draw=none, at={(0.5,1.03)}, anchor=south, legend columns=1}, legend cell align=left]
+\addplot[fill=gray!55, draw=black!60] coordinates {(34,1667) (38,2131) (54,4113)};
+\addplot[fill=modc, draw=modc!70!black] coordinates {(34,165) (38,189) (54,290)};
+\legend{Independent constant multipliers (depth 4--5), Shared CSE network (depth 5--6)}
+\end{axis}
+\end{tikzpicture}
+\end{document}

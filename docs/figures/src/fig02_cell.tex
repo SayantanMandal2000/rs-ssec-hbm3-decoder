@@ -1,0 +1,52 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\ctikzset{logic ports/scale=0.9}
+\node (s1) at (0,14) {$S_1$};
+\node (s2) at (0,-2) {$S_2$};
+\node[blk, minimum width=17mm, minimum height=9mm] (ca) at (26,14) {$\times\,\alpha^{i}$\\[-1pt]\scriptsize constant};
+\node[blk, minimum width=17mm, minimum height=9mm] (cm) at (26,-22) {$\times\,\alpha^{-i}$\\[-1pt]\scriptsize constant};
+\node[blk, minimum width=17mm, minimum height=8mm] (orr) at (76,26) {OR\\[-1pt]\scriptsize 16 $\to$ 1};
+\node[xor port] (xo) at (54,9) {};
+\node[nor port] (no) at (76,9) {};
+\node[and port] (an) at (106,13) {};
+\node[and port] (ae) at (106,-19) {};
+% S1 fan-out
+\draw[bus] (s1) -- (ca.west);
+\fill (7,14) circle (0.7pt);  \draw[bus] (7,14) |- (cm.west);
+\fill (12,14) circle (0.7pt); \draw[bus] (12,14) |- (orr.west);
+\node[lbl,above] at (4,14.5) {16};
+% XOR inputs
+\draw[bus] (ca.east) -- (42,14) |- (xo.in 1);
+\draw[bus] (s2) -- (38,-2) |- (xo.in 2);
+\node[lbl,above] at (4,-1.5) {16};
+% XOR -> NOR (16-bit bus into a 16-input NOR)
+\coordinate (nj) at ($(no.in 1)!0.5!(no.in 2)+(-3,0)$);
+\draw[bus] (xo.out) -- (nj);
+\draw[line width=1pt] (no.in 1) -- (no.in 2);
+\draw[line width=1pt] (nj) -- ($(no.in 1)!0.5!(no.in 2)$);
+\draw[line width=0.5pt] ($(xo.out)!0.5!(nj)+(-0.8,-1.1)$) -- ($(xo.out)!0.5!(nj)+(0.8,1.1)$);
+\node[lbl,above] at ($(xo.out)!0.5!(nj)+(0,0.6)$) {16};
+\node[lbl,below=0.5mm] at (no.south) {16-input NOR};
+% l_i
+\draw[sig] (no.out) -- (90,9) coordinate (lt);
+\fill (lt) circle (0.7pt);
+\node[lbl,above] at (86,9) {$l_i$};
+\draw[sig] (lt) |- (an.in 2);
+\draw[sig] (orr.east) -| (94,26) |- (an.in 1);
+\node[lbl,above] at (90,26) {$S_1\neq0$};
+\draw[sig] (an.out) -- ++(7,0) node[right] {$L_i$ \scriptsize(one-hot status)};
+% magnitude gating
+\draw[bus] (cm.east) -- (ae.in 2 -| 40,0) -- (ae.in 2);
+\draw[sig] (lt) |- (ae.in 1);
+\node[lbl,right] at (90,-9) {$l_i$ replicated $\times16$};
+\draw[bus] (ae.out) -- ++(9,0) node[right] {$e_i$};
+\draw[line width=0.5pt] ($(ae.out)+(4.2,-1.1)$) -- ($(ae.out)+(5.8,1.1)$);
+\node[lbl,above] at ($(ae.out)+(5,0.6)$) {16};
+% legend
+\node[lbl, align=left, text width=118mm, anchor=north west] at (0,-30)
+  {Upper path (Fig.~5 of [1]): the constant multiplier, 16-bit XOR and NOR give $l_i=1$ exactly when $S_2=\alpha^{i}S_1$, i.e. the error is at position $i$. The AND with $S_1\neq0$ makes $L$ one-hot (a clean word sets every raw $l_i$).\\
+   Lower path (Fig.~6 of [1]): the magnitude $E_1=S_1\alpha^{-i}$ is passed to $e_i$ only at the error position. The data path uses the raw $l_i$, so the gating adds no delay.};
+\end{tikzpicture}
+\end{document}

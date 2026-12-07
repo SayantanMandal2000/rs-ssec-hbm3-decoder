@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+# generated sources: collapsed in diffs, excluded from language stats
+rtl/gf16_cmul_bank_cse_p17.v linguist-generated=true
+rtl/gf16_cmul_bank_cse_p19.v linguist-generated=true
+tb/tb_rs_ssec_decoder_ft.v   linguist-generated=true
+tb/tb_rs_ssec_decoder_29_27.v linguist-generated=true
+results/*.csv                linguist-generated=true
+docs/figures/*.svg           linguist-generated=true

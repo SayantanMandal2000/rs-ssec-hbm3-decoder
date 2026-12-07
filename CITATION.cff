@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use this design or model, please cite it as below, and cite the base paper."
+title: "A Self-Checking, Area-Efficient Single-Symbol-Correcting Reed-Solomon Decoder for HBM3"
+authors:
+  - family-names: Das
+    given-names: Riya
+    affiliation: "BITS Pilani, Hyderabad Campus"
+version: 1.0.0
+date-released: 2026-12-07
+license: MIT
+keywords: [Reed-Solomon, HBM3, error correction, fault tolerance, common subexpression elimination, Verilog]
+references:
+  - type: article
+    title: "A Hardware-Efficient Reed-Solomon Decoding Architecture for Single-Symbol Error Correcting in High-Bandwidth Memory"
+    authors:
+      - family-names: Kwon
+        given-names: J.
+      - family-names: Kim
+        given-names: J.
+      - family-names: Yoon
+        given-names: J.
+      - family-names: Jeong
+        given-names: H.
+      - family-names: Park
+        given-names: I.-C.
+    journal: "IEEE Transactions on Very Large Scale Integration (VLSI) Systems"
+    volume: 34
+    issue: 8
+    start: 2666
+    end: 2670
+    year: 2026

@@ -1,0 +1,36 @@
+\documentclass[border=4pt,varwidth=40cm]{standalone}
+\input{style}
+\usepackage{tikz-timing}
+\usetikztiminglibrary[rising arrows]{clockarrows}
+\tikzset{timing/slope=0.08, timing/rowdist=3.2ex, timing/coldist=2ex,
+  timing/d/background/.style={fill=white},
+  timing/u/background/.style={fill=gray!20},
+  timing/d/text/.style={font=\scriptsize\rmfamily},
+  timing/table/header/.style={font=\scriptsize\rmfamily},
+  timing/name/.style={font=\scriptsize\rmfamily}}
+\begin{document}
+\noindent {\small\bfseries (a) Fault-free word: 4 clocks}\par\smallskip\noindent 
+\begin{tikztimingtable}[xscale=3.2, yscale=1.1, font=\scriptsize\rmfamily]
+ clk          & 12{C} \\
+ in\_valid    & 2L 2H 8L \\
+ state        & 2D{IDLE} 2D{IDLE} 2D{SYN} 2D{COR} 2D{\color{modc}CHK} 2D{IDLE} \\
+ need\_retry  & 12L \\
+ attempt      & 12L \\
+ out\_valid   & 10L 2H \\
+ verified     & 10L 2H \\
+ out\_data    & 10U 2D{$\hat c$} \\
+\end{tikztimingtable}\par\bigskip\noindent 
+{\small\bfseries (b) Injected fault detected, state cleared, word re-decoded: 8 clocks}\par\smallskip\noindent 
+\begin{tikztimingtable}[xscale=3.2, yscale=1.1, font=\scriptsize\rmfamily]
+ clk          & 20{C} \\
+ in\_valid    & 2L 2H 16L \\
+ inj\_mask    & 4D{0} 2D{\color{flt}$\neq0$} 14D{0} \\
+ state        & 2D{IDLE} 2D{IDLE} 2D{SYN} 2D{COR} 2D{\color{modc}CHK} 2D{\color{flt}CLR} 2D{SYN} 2D{COR} 2D{\color{modc}CHK} 2D{IDLE} \\
+ consistent   & 8U 2L 6U 2H 2U \\
+ need\_retry  & 8L 2H 10L \\
+ attempt      & 10L 10H \\
+ out\_valid   & 18L 2H \\
+ recovered    & 18L 2H \\
+ fault\_detected & 18L 2H \\
+\end{tikztimingtable}
+\end{document}

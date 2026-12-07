@@ -1,0 +1,24 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\usepackage{pgfplots}\pgfplotsset{compat=1.17}
+\begin{document}
+\begin{tikzpicture}
+\begin{axis}[xbar stacked, width=135mm, height=42mm, bar width=9mm, xmin=0, xmax=3300,
+  symbolic y coords={Proposed, Paper-wise}, ytick=data, enlarge y limits=0.5,
+  axis lines*=left, xmajorgrids, grid style={gray!20}, tick label style={font=\scriptsize},
+  xlabel={XOR2 gates (structural count, before synthesis)}, label style={font=\scriptsize},
+  legend style={font=\scriptsize, draw=none, at={(0.5,1.04)}, anchor=south, legend columns=3},
+  every axis plot/.append style={draw=white, line width=0.6pt}]
+\addplot[fill=gray!55] coordinates {(738,Paper-wise) (738,Proposed)};
+\addplot[fill=flt!80] coordinates {(1667,Paper-wise) (0,Proposed)};
+\addplot[fill=modc] coordinates {(0,Paper-wise) (165,Proposed)};
+\addplot[fill=gray!30] coordinates {(272,Paper-wise) (272,Proposed)};
+\addplot[fill=gray!15, draw=gray!50] coordinates {(272,Paper-wise) (272,Proposed)};
+\addplot[fill=modc!45] coordinates {(0,Paper-wise) (738,Proposed)};
+\legend{Syndrome (Horner), 34 constant products (independent), {34 products, shared CSE (Mod 1)}, Location compare, Correction, Checker syndrome (Mod 2)}
+\node[font=\scriptsize\bfseries, anchor=west] at (axis cs:2960,Paper-wise) {2,949};
+\node[font=\scriptsize\bfseries, anchor=west] at (axis cs:2196,Proposed) {2,185\;($-25.9\,\%$)};
+\end{axis}
+
+\end{tikzpicture}
+\end{document}

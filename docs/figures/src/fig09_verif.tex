@@ -1,0 +1,42 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\usetikzlibrary{shapes.symbols}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm, node distance=6mm]
+\tikzset{b/.style={blk, minimum width=30mm, minimum height=11mm, align=center},
+         f/.style={draw, line width=0.6pt, minimum width=26mm, minimum height=8mm, align=center, font=\scriptsize,
+                   tape, tape bend top=none, fill=gray!6}}
+% generator
+\node[b] (gen) at (0,0) {\texttt{gen\_ft\_tb.py}\\\scriptsize bit-accurate Python model};
+\node[lbl, align=left, anchor=north] at (0,-8) {GF($2^{16}$), $p(x){=}\texttt{0x1100B}$\\RS(19,17) encoder\\seed 2026};
+\node[f] (vec) at (40,9) {stimulus vectors\\\scriptsize 584 words + fault masks};
+\node[f] (exp) at (40,-9) {expected results\\\scriptsize per DUT and REF};
+\draw[sig] (gen.east) -- ++(4,0) |- (vec.west);
+\draw[sig] (gen.east) -- ++(4,0) |- (exp.west);
+% classes
+\node[lbl, align=left, anchor=south] at (40,15) {84 directed + 500 random:\\clean 125, single 231, parity 57, double 53,\\transient fault 61, permanent fault 57};
+% testbench
+\node[grp, minimum width=74mm, minimum height=50mm] (tb) at (100,0) {};
+\node[lbl, anchor=north west] at (63.5,24.5) {\texttt{tb\_rs\_ssec\_decoder\_ft.v} (Vivado xsim)};
+\node[mod, minimum width=34mm, minimum height=12mm, align=center] (dut) at (100,10) {DUT\\\scriptsize USE\_CSE=1, ENABLE\_CHECK=1};
+\node[blk, minimum width=34mm, minimum height=12mm, align=center] (ref) at (100,-10) {REF (paper-like core)\\\scriptsize USE\_CSE=0, ENABLE\_CHECK=0};
+\draw[sig] (vec.east) -- (72,9) |- (dut.west);
+\draw[sig] (72,9) |- (ref.west); \fill (72,9) circle (0.7pt);
+\node[lbl, flt, align=center] at (80,0.5) {same word,\\same \texttt{inj\_mask}};
+% scoreboard
+\node[b, minimum width=32mm] (sb) at (160,0) {Scoreboard\\\scriptsize compare + classify};
+\draw[sig] (dut.east) -- (128,10) |- ([yshift=3mm]sb.west);
+\draw[sig] (ref.east) -- (128,-10) |- ([yshift=-3mm]sb.west);
+\draw[sig] (exp.south) -- ++(0,-14) -| (160,-17) -- (sb.south);
+\node[lbl, align=left, anchor=west] at (178,0) {per word: verified correct /\\silent wrong / flagged, data OK /\\flagged, data wrong\\[2pt]totals: fault detection,\\false alarms, availability,\\average latency, counters};
+% golden baseline
+\node[b, minimum width=40mm] (gold) at (0,-38) {\texttt{gen\_vectors.py}\\\scriptsize golden model, 1,094 vectors};
+\node[blk, minimum width=34mm, minimum height=10mm, align=center] (pw) at (60,-38) {paper-wise RTL\\\scriptsize \texttt{rs\_ssec\_decoder}};
+\node[blk, minimum width=30mm, minimum height=10mm, align=center] (cmp) at (110,-38) {self-checking TB\\\scriptsize 100/100, 150/150};
+\draw[sig] (gold) -- (pw); \draw[sig] (pw) -- (cmp);
+\node[lbl, align=left, anchor=west] at (128,-38) {baseline: RS(19,17) and RS(29,27)\\functional match to the paper};
+\draw[line width=0.4pt, gray, dashed] (-20,-27) -- (230,-27);
+\node[lbl, gray, anchor=west] at (-20,-29.5) {baseline verification};
+\node[lbl, gray, anchor=west] at (-20,-24.5) {fault-tolerance verification};
+\end{tikzpicture}
+\end{document}

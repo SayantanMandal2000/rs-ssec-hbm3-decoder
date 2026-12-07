@@ -1,0 +1,9 @@
+// hbm3_codewords.mem -- input for tb_hbm3_codeword_check.v
+// One 304-bit RS(19,17) codeword per line (76 hex digits).
+// Last 4 digits = symbol 0 (first data symbol); first 8 digits = parity symbols 18,17.
+// EXAMPLE ONLY: these 4 codewords were made with 0x1100B, so they all pass.
+// Replace them with codewords from JESD238 or real HBM3 data.
+597c28b9d95a2e717b3823c4d61ade062c0113326dec1db2bb3b3031251618b8ca264d3ca5cd
+5f3690e8603034c35c889df13c4f49dbd6999447442f17d971311963cb191fac724c3f621e43
+055e9e0399ba29e87cfa5c0a7f31997bb921e807ee63a0d7daedfe2a69731e84202531e2beaa
+2a7aebafb34aae24a0a327bd1412d7e8fa594dd0af215475d6143c73257a936ce5cdafdcfd7f

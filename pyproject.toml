@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rs-ssec"
+version = "1.0.0"
+description = "Bit-accurate reference model of a self-checking RS(19,17) SSEC decoder for HBM3"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Riya Das" }]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+where = ["model"]
+
+[tool.pytest.ini_options]
+pythonpath = ["model", "tests"]
+testpaths = ["tests"]
+markers = ["slow: regenerates RTL/testbenches and compares with the committed files"]
+addopts = "-ra"

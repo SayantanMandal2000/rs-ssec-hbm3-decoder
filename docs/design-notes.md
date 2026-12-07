@@ -1,0 +1,20 @@
+# Design notes and limitations
+
+* **17-way search.** As in the base paper, only the 17 data positions are searched.
+  A parity-symbol error is reported `uncorrectable` with the data intact.
+  `NPOS = 19` corrects it at +24 XOR2 (shared network); regenerate the testbench
+  with `python3 scripts/gen_ft_tb.py --npos 19`.
+* **Fault model.** Verification injects faults into the syndrome register only.
+  Faults elsewhere (correction register, checker itself) are covered by the same
+  consistency argument but are not separately injected yet.
+* **Miscorrection.** A double error that looks exactly like a single error at
+  another position is miscorrected into a valid codeword; no d = 3 decoder can
+  detect it (1 of 400 erroneous outcomes in the golden run).
+* **Latency.** Words that are faulty or uncorrectable are decoded twice (8 clocks).
+  A clean or correctable word always takes 4.
+* **Registers.** 1,366 flip-flops as written; sharing the input buffer with the
+  output registers would roughly halve this.
+* **Cost figures are structural counts**, not synthesis results. Synthesis
+  usually recovers some sharing on its own, so the real area gap will be smaller.
+* **Field polynomial.** `GF16_POLY` (in `rtl/gf16_func.vh`) can be overridden; the
+  generated CSE banks exist only for 0x1100B and fall back automatically otherwise.

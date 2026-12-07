@@ -1,0 +1,75 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{xr/.style={draw, circle, line width=0.6pt, minimum size=5.5mm, inner sep=0pt}}
+% ---------------- datapath row
+\node (in) at (0,20) {\texttt{in\_cw}};
+\node[reg, minimum height=12mm] (buf) at (20,20) {\rotatebox{90}{\scriptsize buffer}};
+\node[blk, minimum width=18mm, minimum height=12mm] (syn) at (40,20) {Syndrome\\\scriptsize Horner};
+\node[xr, draw=flt, densely dashed] (inj) at (57,20) {$\oplus$};
+\node[reg, minimum height=12mm] (sreg) at (68,20) {\rotatebox{90}{\scriptsize $S_1,S_2$}};
+\node[mod, minimum width=28mm, minimum height=22mm, align=center] (core) at (92,15) {17-way core\\[2pt]\scriptsize Mod 1: shared\\\scriptsize CSE network\\\scriptsize + 17 position cells};
+\node[xr] (cx) at (117,20) {$\oplus$};
+\node[reg, minimum height=12mm] (creg) at (128,20) {\rotatebox{90}{\scriptsize $\hat c$}};
+\node[mod, minimum width=18mm, minimum height=12mm] (chk) at (148,20) {Checker\\\scriptsize syndrome $S'$};
+\node[mod, minimum width=22mm, minimum height=24mm, align=center] (cons) at (176,14) {Consistency\\(Mod 2)\\[3pt]\scriptsize claim vs.\ $S'$\\\scriptsize $\to$ consistent,\\\scriptsize need\_retry,\\\scriptsize final\_ok};
+\node[reg, minimum height=34mm, minimum width=9mm] (oreg) at (204,11) {\rotatebox{90}{\scriptsize output registers}};
+% claim / L registers
+\node[reg, minimum height=10mm] (lreg) at (128,3) {\rotatebox{90}{\scriptsize $L$, claim}};
+% wires datapath
+\draw[bus] (in) -- (buf.west); \bw{(9,20)}{304}
+\draw[bus] (buf.east) -- (syn.west);
+\draw[bus] (syn.east) -- (inj.west);
+\draw[bus] (inj.east) -- (sreg.west);
+\draw[bus] (sreg.east) -- ([yshift=5mm]core.west); \bw{(74.5,20)}{32}
+\draw[bus] ([yshift=5mm]core.east) -- node[lbl,above]{$e$} (cx.west);
+% buffer bypass to correction XOR
+\fill (28,20) circle (0.7pt);
+\draw[bus] (28,20) -- (28,34) -| (cx.north);
+\node[lbl, above] at (75,34) {received word (held for re-decode)};
+\draw[bus] (cx.east) -- (creg.west);
+\draw[bus] (creg.east) -- (chk.west); \bw{(135,20)}{304}
+\draw[bus] (chk.east) -- ([yshift=6mm]cons.west); \node[lbl,above] at (161.5,20) {$S'$};
+% L and claim
+\draw[bus] ([yshift=-6mm]core.east) -- (106,9) |- (lreg.west);
+\node[lbl, above] at (112,3.4) {$L$, ne, ue};
+\draw[sig] (lreg.east) -- ++(8,0) |- ([yshift=-4mm]cons.west);
+\node[lbl, below] at (150,2.4) {claim (ue)};
+\fill (136,3) circle (0.7pt);
+\draw[bus] (136,3) -- (136,-6) -| (oreg.south);
+\node[lbl, above] at (170,-5.6) {$L$ $\to$ position};
+% to outputs
+\fill (137,20) circle (0.7pt);
+\draw[bus] (137,20) -- (137,30) -- (194,30) |- ([yshift=12mm]oreg.west);
+\node[lbl, above] at (170,30.4) {corrected data / codeword};
+\draw[sig] (cons.east) -- (oreg.west |- cons.east);
+\node[lbl, above] at (194,14.4) {flags};
+\draw[bus] (oreg.east) -- ++(6,0) node[right, align=left, lbl] {\texttt{out\_data}, \texttt{out\_cw},\\\texttt{out\_L}, \texttt{out\_pos},\\7 status flags,\\counters};
+% ---------------- controller
+\node[blk, minimum width=70mm, minimum height=11mm] (fsm) at (92,-22) {Controller FSM\quad\scriptsize IDLE $\to$ SYN $\to$ COR $\to$ CHK $\to$ (CLR $\to$ SYN)};
+\node[lbl] (iv) at (40,-22) {\texttt{in\_valid}};
+\draw[sig] (iv) -- (fsm.west);
+\draw[ctl] (buf.south) ++(0,0) -- (20,-14) node[lbl, pos=0.85, left]{load} -| ([xshift=-25mm]fsm.north);
+\draw[ctl, draw=flt] (68,-16.5) -- (sreg.south) node[lbl, pos=0.3, right, flt, align=left]{clear $S$, $\hat c$,\\$L$, claim (CLR)};
+\draw[ctl, draw=flt] (124,-16.5) -- (lreg.south);
+\draw[ctl] (176,2) |- node[lbl, pos=0.75, above]{need\_retry} (fsm.east);
+\draw[ctl] ([xshift=30mm]fsm.north) -- ++(0,6) -| (196,-12) |- ([yshift=-12mm]oreg.west);
+\node[lbl] at (190,-8.5) {out\_valid};
+% fault injection
+\node[lbl, flt, align=center] (fi) at (57,4) {\texttt{inj\_mask}\\\scriptsize (verification)};
+\draw[ctl, draw=flt] (fi) -- (inj.south);
+% stage brackets
+\foreach \a/\b/\t in {32/72/SYN stage, 78/133/COR stage, 139/198/CHK stage} {
+  \draw[line width=0.4pt, gray] (\a,42) -- (\a,44) -- (\b,44) -- (\b,42);
+  \node[lbl, gray] at ({(\a+\b)/2},46.5) {\t};
+}
+% legend
+\node[mod, minimum width=6mm, minimum height=3.5mm] (lg1) at (5,-36) {};
+\node[lbl, right] at (8.5,-36) {added by the modifications};
+\node[reg, minimum width=4mm, minimum height=5mm] (lg2) at (55,-36) {};
+\node[lbl, right] at (58,-36) {register};
+\draw[ctl, draw=flt] (80,-36) -- (88,-36); \node[lbl, right] at (88.5,-36) {Mod 3: clear before re-decode};
+\draw[ctl] (128,-36) -- (136,-36); \node[lbl, right] at (136.5,-36) {control};
+\end{tikzpicture}
+\end{document}

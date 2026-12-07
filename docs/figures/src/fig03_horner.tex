@@ -1,0 +1,24 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\tikzset{mulb/.style={blk, minimum width=9mm, minimum height=7mm, inner sep=1pt}, xr/.style={draw, circle, line width=0.6pt, minimum size=5mm, inner sep=0pt}}
+\foreach \row/\y/\m/\nm in {1/12/{\alpha}/S_1, 2/-8/{\alpha^{2}}/S_2} {
+  \node (in\row) at (0,\y) {$r_{18}$};
+  \foreach \k/\x/\sym in {1/16/{r_{17}}, 2/36/{r_{16}}, 3/68/{r_{1}}, 4/88/{r_{0}}} {
+    \node[mulb] (m\row\k) at (\x,\y) {$\times\m$};
+    \node[xr] (x\row\k) at (\x+9,\y) {$\oplus$};
+    \node[lbl] (r\row\k) at (\x+9,\y+8) {$\sym$};
+    \draw[bus] (r\row\k) -- (x\row\k);
+    \draw[bus] (m\row\k) -- (x\row\k);
+  }
+  \draw[bus] (in\row) -- (m\row1);
+  \draw[bus] (x\row1) -- (m\row2);
+  \draw[bus, dotted] (x\row2) -- (m\row3) node[pos=0.5, above, lbl] {$\cdots$};
+  \draw[bus] (x\row3) -- (m\row4);
+  \draw[bus] (x\row4) -- ++(10,0) node[right] {$\nm$};
+}
+\node[lbl, align=left, anchor=north west, text width=112mm] at (0,-18)
+  {$S_1=r(\alpha)=(\cdots((r_{18}\alpha+r_{17})\alpha+r_{16})\alpha\cdots)\alpha+r_0$ and $S_2=r(\alpha^2)$ in the same way: 18 steps of a constant multiplication (3 XOR2 for $\times\alpha$, 6 XOR2 for $\times\alpha^2$ with $p(x)=\mathrm{0x1100B}$) and a 16-bit symbol addition. Unrolled in one combinational stage: 738 XOR2 as written; flattened by synthesis into one XOR tree per syndrome bit: 3{,}484 XOR2, depth 8.};
+\end{tikzpicture}
+\end{document}

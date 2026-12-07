@@ -1,0 +1,82 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm]
+\ctikzset{logic ports/scale=0.72}
+\tikzset{dot/.style={circle, fill, inner sep=0pt, minimum size=1.2mm},
+         bub/.style={circle, draw, line width=0.6pt, fill=white, inner sep=0pt, minimum size=1.5mm}}
+% connect rail x -> gate input (optionally inverted)
+\newcommand{\tap}[3]{\draw[sig] (#2,0 |- #1) -- (#1); \node[dot] at (#2,0 |- #1) {};
+  \ifx#3i\node[bub, anchor=east] at (#1) {};\fi}
+% ---------- source logic (top)
+\node[lbl, left] at (0,92) {$S'_1,S'_2$};
+\node[lbl, left] at (0,84) {ue (claim)};
+\node[lbl, left] at (0,100) {attempt};
+\node[lbl, left] at (0,108) {fault\_seen};
+\node[nor port] (nz) at (16,92) {};
+\node[xor port] (xc) at (34,90.6) {};
+\coordinate (nj) at ($(nz.in 1)!0.5!(nz.in 2)+(-3,0)$);
+\draw[bus] (0,92) -- (nj);
+\draw[line width=1pt] (nz.in 1) -- (nz.in 2); \draw[line width=1pt] (nj) -- ($(nz.in 1)!0.5!(nz.in 2)$);
+\draw[line width=0.5pt] (4.2,90.9) -- (5.8,93.1); \node[lbl,above] at (5,93) {32};
+\node[lbl,below=0.3mm] at (nz.south) {32-input NOR};
+\draw[sig] (nz.out) -- (xc.in 1 -| 25,0) |- (xc.in 1);
+\node[lbl,above] at (21,97) {$S'{=}0$};
+\draw[sig] (0,84) -- (24,84) |- (xc.in 2);
+% rails
+\def\Rc{50} \def\Ru{58} \def\Ra{66} \def\Rf{74}
+\draw[line width=0.6pt] (xc.out) -| (\Rc,0);
+\draw[line width=0.6pt] (24,84) -- (\Ru,84) -- (\Ru,0); \node[dot] at (24,84) {};
+\draw[line width=0.6pt] (0,100) -| (\Ra,0);
+\draw[line width=0.6pt] (0,108) -| (\Rf,0);
+\foreach \x/\t in {\Rc/consistent, \Ru/ue, \Ra/attempt, \Rf/fault\_seen}
+  \node[lbl, rotate=90, anchor=east] at (\x,-1) {\t};
+\node[lbl, above] at (43,90.9) {consistent};
+% ---------- gates
+\node[or port]  (g1) at (92,76) {};
+\node[and port] (g2) at (116,73.7) {};
+\node[and port] (g3) at (92,54) {};
+\node[and port] (g4) at (116,40) {};
+\node[or port, number inputs=3] (g5) at (138,22) {};
+\node[not port] (g6) at (92,4) {};
+% need_retry
+\tap{g1.in 1}{\Rc}{i} \tap{g1.in 2}{\Ru}{n}
+\draw[sig] (g1.out) -- (g2.in 1);
+\draw[sig] (\Ra,0 |- g2.in 2) -- (g2.in 2); \node[dot] at (\Ra,0 |- g2.in 2) {}; \node[bub, anchor=east] at (g2.in 2) {};
+\draw[sig] (g2.out) -- (152,73.7) node[right]{\textbf{need\_retry}\;\scriptsize$\to$ CLR state, re-decode};
+% verified
+\tap{g3.in 1}{\Rc}{n} \tap{g3.in 2}{\Ru}{i}
+\draw[sig] (g3.out) -- (104,54) coordinate (vo); \node[dot] at (vo) {};
+\draw[sig] (vo) -- (152,54) node[right]{\textbf{verified}\;\scriptsize(final\_ok)};
+\draw[sig] (vo) |- (g4.in 1);
+\draw[sig] (\Ra,0 |- g4.in 2) -- (g4.in 2); \node[dot] at (\Ra,0 |- g4.in 2) {};
+% recovered
+\draw[sig] (g4.out) -- (126,40) coordinate (ro); \node[dot] at (ro) {};
+\draw[sig] (ro) -- (152,40) node[right]{\textbf{recovered}};
+% fault_detected
+\draw[sig] (\Rf,0 |- g5.in 1) -- (g5.in 1); \node[dot] at (\Rf,0 |- g5.in 1) {};
+\draw[sig] (\Rc,0 |- g5.in 2) -- (g5.in 2); \node[dot] at (\Rc,0 |- g5.in 2) {}; \node[bub, anchor=east] at (g5.in 2) {};
+\draw[sig] (ro) |- (g5.in 3);
+\draw[sig] (g5.out) -- (152,22) node[right]{\textbf{fault\_detected}};
+% recovery_fail
+\draw[sig] (\Rc,4) -- (g6.in); \node[dot] at (\Rc,4) {};
+\draw[sig] (g6.out) -- (152,4) node[right]{\textbf{recovery\_fail}\;\scriptsize(valid on attempt 1)};
+% equations
+\node[anchor=north west, font=\scriptsize, align=left] at (0,-16) {%
+consistent $=(S'{=}0)\oplus\text{ue}$\qquad
+need\_retry $=\overline{\text{attempt}}\cdot(\overline{\text{consistent}}+\text{ue})$\qquad
+verified $=\text{consistent}\cdot\overline{\text{ue}}$\\[1pt]
+recovered $=\text{verified}\cdot\text{attempt}$\qquad
+fault\_detected $=\text{fault\_seen}+\overline{\text{consistent}}+\text{recovered}$\qquad
+recovery\_fail $=\overline{\text{consistent}}$ at attempt 1};
+\node[anchor=north west, font=\scriptsize] at (0,-27) {%
+\renewcommand{\arraystretch}{1.2}%
+\begin{tabular}{|l|c|l|}\hline
+\textbf{Decoder claim} & $S'$ & \textbf{Verdict on the first attempt}\\\hline
+no error / corrected & $=0$ & consistent $\to$ output, verified\\
+no error / corrected & $\neq0$ & inconsistent (fault) $\to$ clear and re-decode\\
+uncorrectable & $\neq0$ & consistent $\to$ re-decode once to confirm\\
+uncorrectable & $=0$ & inconsistent (fault) $\to$ clear and re-decode\\\hline
+\end{tabular}};
+\end{tikzpicture}
+\end{document}

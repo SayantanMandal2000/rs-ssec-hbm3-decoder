@@ -1,0 +1,29 @@
+\documentclass[border=4pt]{standalone}
+\input{style}
+\usetikzlibrary{automata}
+\begin{document}
+\begin{tikzpicture}[x=1mm,y=1mm, >=Stealth,
+  st/.style={state, draw=black, line width=0.8pt, minimum size=15mm, fill=white, font=\small\bfseries},
+  tr/.style={->, line width=0.7pt},
+  tl/.style={font=\scriptsize, align=center, fill=white, inner sep=1pt}]
+\node[st, initial, initial text={\scriptsize rst}] (I) at (0,0) {IDLE};
+\node[st] (S) at (40,0) {SYN};
+\node[st] (C) at (80,0) {COR};
+\node[st, draw=modc, fill=modf] (K) at (120,0) {CHK};
+\node[st, draw=flt, fill=fltf] (L) at (80,-34) {CLR};
+\draw[tr] (I) to[loop above] node[tl, above]{$\overline{\text{in\_valid}}$} (I);
+\draw[tr] (I) -- node[tl, above]{in\_valid\\ \tiny load buffer} (S);
+\draw[tr] (S) -- node[tl, above]{\tiny latch $S_1,S_2$} (C);
+\draw[tr] (C) -- node[tl, above]{\tiny latch $\hat c$, $L$,\\\tiny ne, ue} (K);
+\draw[tr] (K) to[bend right=38] node[tl, above, pos=0.5]{$\overline{\text{need\_retry}}$\;/\;out\_valid, flags, counters} (I);
+\draw[tr, draw=flt] (K) |- node[tl, pos=0.3, right]{need\_retry\;/\;attempt$\leftarrow$1} (L);
+\draw[tr, draw=flt] (L) -| node[tl, pos=0.25, below]{\tiny clear $S$, $\hat c$, $L$, claim} (S);
+% notes
+\node[font=\scriptsize, align=left, anchor=north west] at (-8,-50) {%
+Normal word: IDLE$\to$SYN$\to$COR$\to$CHK$\to$IDLE \quad (4 clocks)\\
+Re-decode: \dots$\to$CHK$\to$CLR$\to$SYN$\to$COR$\to$CHK$\to$IDLE \quad (8 clocks)\\
+At most one re-decode per word: need\_retry is gated by $\overline{\text{attempt}}$.};
+\node[tl, text=modc] at (120,-12.5) {Mod 2 check};
+\node[tl, text=flt] at (80,-45) {Mod 3 recovery};
+\end{tikzpicture}
+\end{document}
