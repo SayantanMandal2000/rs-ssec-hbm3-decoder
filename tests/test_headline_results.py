@@ -1,4 +1,5 @@
 """Headline numbers quoted in the README and the paper."""
+
 from collections import Counter
 
 import pytest

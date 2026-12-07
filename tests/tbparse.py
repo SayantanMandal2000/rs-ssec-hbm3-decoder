@@ -1,4 +1,5 @@
 """Read the vector memories embedded in the self-checking testbenches."""
+
 from __future__ import annotations
 
 import re
@@ -6,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TB = ROOT / "tb"
+TB = ROOT / "verif" / "tb"
 _ASSIGN = re.compile(r"(\w+)_mem\[(\d+)\]\s*=\s*\d+'h([0-9a-fA-F_]+);")
 
 

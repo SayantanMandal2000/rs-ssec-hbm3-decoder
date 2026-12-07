@@ -40,7 +40,8 @@ def test_parity_error_leaves_data_untouched_with_17_way_search():
 
 def test_hbm3_reference_codewords_are_valid():
     from tbparse import ROOT
+
     code = RSCode()
-    words = [l.split("//")[0].strip() for l in (ROOT / "tb" / "data" / "hbm3_codewords.mem").read_text().splitlines()]
+    words = [l.split("//")[0].strip() for l in (ROOT / "verif" / "tb" / "data" / "hbm3_codewords.mem").read_text().splitlines()]
     words = [w for w in words if w]
     assert words and all(code.is_codeword(unpack(int(w, 16), 19)) for w in words)

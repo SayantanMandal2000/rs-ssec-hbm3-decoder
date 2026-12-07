@@ -1,7 +1,8 @@
-## What changes
+## What and why
 
 ## Checklist
-- [ ] `make test-all` passes (model, vectors, generated files)
-- [ ] `make sim` (or `make sim-xsim`) passes all four testbenches
-- [ ] If an RTL behaviour changed: model in `model/rs_ssec/` and generators in `scripts/` updated, `make gen results` re-run
-- [ ] Docs / README numbers still correct
+- [ ] `make lint-py test-all` passes
+- [ ] `make sim` passes (and `make sim-sva` if Vivado is available)
+- [ ] RTL change: `make cocotb` passes; model and generators updated; `make gen results` re-run
+- [ ] Numbers in docs regenerated (`make experiments plots`) if affected
+- [ ] `CHANGELOG.md` updated

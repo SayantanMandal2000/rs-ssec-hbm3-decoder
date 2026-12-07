@@ -1,0 +1,11 @@
+id: E4
+title: Miscorrection of multi-symbol errors, measured vs exact theory
+kind: multi_error
+seed: 20263
+samples: 10000000          # per (code, NPOS, weight); vectorised syndrome-domain model
+validate_full_model: 3000  # of them re-checked bit-level against decode_ft
+weights: [2, 3, 4]
+codes:
+  - {n: 19, k: 17, npos: 17}
+  - {n: 19, k: 17, npos: 19}
+  - {n: 29, k: 27, npos: 27}

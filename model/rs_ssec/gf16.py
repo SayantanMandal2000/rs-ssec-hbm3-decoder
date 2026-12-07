@@ -3,6 +3,7 @@
 alpha is the root ``x`` of the field polynomial. The default polynomial
 0x1100B = x^16 + x^12 + x^3 + x + 1 is primitive, so alpha has order 65535.
 """
+
 from __future__ import annotations
 
 from functools import lru_cache

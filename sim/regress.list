@@ -2,4 +2,4 @@
 tb_rs_ssec_decoder           ALL 100 TESTS PASSED
 tb_rs_ssec_decoder_29_27     ALL 150 TESTS PASSED
 tb_rs_ssec_decoder_ft        TB_RS_SSEC_DECODER_FT PASSED (584 vectors)
-tb_hbm3_codeword_check       CODEWORDS VALID                           +CW=tb/data/hbm3_codewords.mem
+tb_hbm3_codeword_check       CODEWORDS VALID                           +CW=verif/tb/data/hbm3_codewords.mem

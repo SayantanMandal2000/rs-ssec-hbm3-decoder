@@ -1,0 +1,18 @@
+id: E3
+title: Single-bit upsets in every state register (model-level fault sites)
+kind: fault_campaign
+seed: 20262
+words: 20000
+error_mix:
+  clean: 0.3
+  single_data: 0.7
+fault_models:
+  - {name: "syndrome {S1,S2}, transient",  site: syndrome,  mask: single_bit, persistent: false}
+  - {name: "syndrome {S1,S2}, permanent",  site: syndrome,  mask: single_bit, persistent: true}
+  - {name: "corrected word, transient",    site: corrected, mask: single_bit, persistent: false}
+  - {name: "corrected word, permanent",    site: corrected, mask: single_bit, persistent: true}
+  - {name: "claim {ne,ue}, transient",     site: claim,     mask: single_bit, persistent: false}
+  - {name: "claim {ne,ue}, permanent",     site: claim,     mask: single_bit, persistent: true}
+  - {name: "location L, transient",        site: location,  mask: single_bit, persistent: false}
+  - {name: "location L, permanent",        site: location,  mask: single_bit, persistent: true}
+decoders: [proposed, reference]

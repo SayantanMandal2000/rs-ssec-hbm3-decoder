@@ -6,22 +6,53 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   model:
-    name: Reference model and generated files
+    name: Model, theorems, generated files
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[test,experiments]"
+      - run: python -m pytest
+      - name: Published results are reproducible
+        run: |
+          python scripts/export_results.py > /dev/null
+          git diff --exit-code results/
+
+  python-lint:
+    name: Ruff
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v1
+      - uses: astral-sh/ruff-action@v1
+        with:
+          args: format --check
+
+  experiments:
+    name: Experiments (smoke)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-      - run: python -m pip install -e ".[test]"
-      - name: Model tests (all testbench vectors, headline numbers, generated-file freshness)
-        run: python -m pytest
-      - name: Results are up to date
-        run: |
-          python scripts/export_results.py > /dev/null
-          git diff --exit-code results/
+          python-version: "3.12"
+      - run: python -m pip install -e ".[experiments]"
+      - run: python experiments/run.py --quick
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiments-quick
+          path: experiments/results/*_quick
 
   rtl-sim:
     name: RTL regression (Icarus Verilog)
@@ -36,10 +67,28 @@ jobs:
           name: sim-logs
           path: build/sim/
 
-  lint:
+  cocotb:
+    name: cocotb constrained-random vs model
+    runs-on: ubuntu-latest
+    continue-on-error: true   # make blocking after the first green run
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: python -m pip install -e ".[cocotb]"
+      - run: make cocotb
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cocotb-results
+          path: verif/cocotb/results.xml
+
+  hdl-lint:
     name: Verilator lint
     runs-on: ubuntu-latest
-    continue-on-error: true
+    continue-on-error: true   # advisory
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y verilator

@@ -1,0 +1,13 @@
+id: E2
+title: Monte Carlo fault campaign at the RTL injection point (syndrome register)
+kind: fault_campaign
+seed: 20261
+words: 50000               # per fault model
+error_mix:                 # received-word error pattern before the fault
+  clean: 0.3
+  single_data: 0.7
+fault_models:
+  - {name: "SEU, 1 bit, transient",        site: syndrome, mask: single_bit, persistent: false}
+  - {name: "random mask, transient",       site: syndrome, mask: random,     persistent: false}
+  - {name: "random mask, permanent",       site: syndrome, mask: random,     persistent: true}
+decoders: [proposed, reference]

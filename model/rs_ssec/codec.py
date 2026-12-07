@@ -3,9 +3,11 @@
 Symbol i of a word is bits [16*i+15 : 16*i]. Data symbols are 0..k-1, the two
 parity symbols are k and k+1, matching the RTL packing.
 """
+
 from __future__ import annotations
 
-from dataclasses import dataclass, field as dc_field
+from dataclasses import dataclass
+from dataclasses import field as dc_field
 from typing import Sequence
 
 from .gf16 import GF16, HBM3_POLY, field

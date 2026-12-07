@@ -1,23 +1,35 @@
-# Verification
+# Verification plan and status
 
 ![Verification flow](figures/fig09_verif.svg)
 
-## Golden model
+The bit-accurate Python model in `model/rs_ssec/` is the single golden reference.
+Every other layer is checked against it.
 
-`model/rs_ssec/` is a bit-accurate Python model of both decoders, including the
-syndrome-register fault-injection point. `pytest` checks it against **every**
-expected value stored in the testbenches, so the model, the generators and the
-RTL expectations cannot drift apart.
+```
+           ┌──────────── proofs (docs/theory.md) ────────────┐
+           │                                                  │
+  model/rs_ssec ──pytest──► every expected value in verif/tb/*.v
+       │                                  │
+       ├── scripts/gen_*.py  ──► generated RTL + testbenches (byte-for-byte freshness test)
+       ├── verif/cocotb      ──► scoreboard for constrained-random RTL simulation
+       └── experiments/      ──► statistical fault campaigns (E1–E5)
+                                          │
+  verif/sva  ──bind──► rs_ssec_decoder_ft (protocol, latency, flag and codeword properties)
+```
 
-| Test file | What it checks |
-|---|---|
-| `tests/test_gf16.py` | 0x1100B is primitive; field axioms; constant-matrix form = multiplication |
-| `tests/test_codec.py` | encoder output is a codeword; every single data error corrected, RS(19,17) and RS(29,27) |
-| `tests/test_testbench_vectors.py` | model reproduces all 100 + 150 baseline vectors and all 584 × 2 fault-test status words and data |
-| `tests/test_headline_results.py` | 417/114/53 vs 356/146/82, 118/118 detected, 0/466 false alarms, 61 recovered, mean latency 5.56 |
-| `tests/test_generated_files.py` (`slow`) | generators reproduce the committed CSE banks and testbenches byte for byte |
+## Layers
 
-## RTL testbenches
+| Layer | Location | Tool | What it establishes | Status |
+|---|---|---|---|---|
+| L0 Proofs | `docs/theory.md` | paper and pencil | location, detection guarantee, recovery, exact miscorrection rate | written; every statement has a mechanical check below |
+| L1 Model unit tests | `tests/` | pytest | field axioms, codec, Theorems 1–2 on all single-bit upsets, fast-path equivalence, XOR budget | 65/65 passing |
+| L2 Model vs RTL expectations | `tests/test_testbench_vectors.py` | pytest | model reproduces all 100 + 150 + 584×2 stored results | passing |
+| L3 Directed/vector RTL tests | `verif/tb/` | Icarus, xsim | RTL = expected values, incl. latency | 4/4 passing in Vivado xsim |
+| L4 Constrained-random RTL | `verif/cocotb/` | cocotb + Icarus/Verilator | cycle-level scoreboard vs model, functional coverage closure | written; runs in CI |
+| L5 Assertions | `verif/sva/` | xsim (`make sim-sva`) | 19 port-level properties on every test | written; run with Vivado |
+| L6 Statistical campaigns | `experiments/` | model | detection, recovery, SDC/DUE rates with 95 % CIs | done |
+
+## Testbenches (L3)
 
 | Testbench | DUT | Vectors | Pass message |
 |---|---|---:|---|
@@ -26,27 +38,49 @@ RTL expectations cannot drift apart.
 | `tb_rs_ssec_decoder_ft` | proposed (DUT) and paper-like (REF) side by side | 584 | `TB_RS_SSEC_DECODER_FT PASSED (584 vectors)` |
 | `tb_hbm3_codeword_check` | syndrome block on known HBM3 codewords | 4 | `CODEWORDS VALID` |
 
-The fault-injection test (`scripts/gen_ft_tb.py`, seed 2026) has 84 directed and
-500 random words: 125 clean, 231 single data errors, 57 parity errors, 53 double
-errors, 61 transient and 57 permanent decoder faults. DUT and REF receive the
-same word and the same `inj_mask` on the same cycle; every flag, position,
-latency and data word is compared with the model.
+The 584-word test (`scripts/gen_ft_tb.py`, seed 2026) has 84 directed and 500
+random words: 125 clean, 231 single data errors, 57 parity errors, 53 double
+errors, 61 transient and 57 permanent decoder faults.
+
+## cocotb bench (L4)
+
+`verif/cocotb/test_rs_ssec_decoder_ft.py`
+
+* `test_directed_every_position`: a single error in every searched position, with and without a fault.
+* `test_constrained_random`: `WORDS` words drawn from 7 weighted classes. The model predicts each one and every flag, position, L, data, latency and counter is compared. Functional coverage of class × outcome × latency and of every corrected position is checked for closure.
+* `test_reset_clears_state`: asynchronous reset in the middle of a decode.
+
+Run `make cocotb` for both configurations, or `make -C verif/cocotb SIM=verilator WORDS=20000 SEED=7`.
+
+## Assertions (L5)
+
+`verif/sva/rs_ssec_decoder_ft_sva.sv`, attached by `rs_ssec_sva_bind.sv`:
+
+| Group | Properties |
+|---|---|
+| Protocol | `out_valid` one-cycle pulse; `in_ready` on result; one word in flight |
+| Latency | exactly 4 or 8 cycles; always 4 without the check; no early result |
+| Flags | {verified, uncorrectable, recovery_fail} one-hot; verified ⇒ no_error ⊕ corrected; recovered ⇒ verified ∧ fault_detected; recovery_fail ⇒ fault_detected |
+| Location | `out_L` one-hot or zero, consistent with `out_pos` |
+| Data | verified ⇒ `out_cw` is a codeword (independent syndrome block); uncorrectable ⇒ not a codeword |
+| Counters | advance exactly with `out_valid`, `fault_detected`, `recovered` |
+| X-safety | no X/Z on any output when `out_valid` |
+| Cover | every outcome, retry latency, every corrected position |
 
 ## Running
 
 ```bash
-make test        # model tests (seconds)
-make test-all    # + generated-file freshness
-make sim         # Icarus Verilog regression, all four testbenches
-make sim-xsim    # same with Vivado xsim
-make project     # Vivado GUI project in build/vivado
+make test test-all     # L1, L2
+make sim               # L3, Icarus
+make sim-xsim          # L3, Vivado xsim
+make sim-sva           # L3 + L5, Vivado xsim
+make cocotb            # L4
+make experiments plots # L6
 ```
 
-## Status
+## Open items
 
-| Flow | Status |
-|---|---|
-| Vivado xsim, all four testbenches | passed (author's runs; waveforms in `docs/waveforms/`) |
-| Python model tests | 24/24 passing |
-| Icarus Verilog / Verilator in CI | configured; confirm on the first CI run |
-| Vivado synthesis | script ready (`make synth`), numbers not yet collected |
+* Run L4 and L5 for the first time. Neither cocotb nor a simulator was available where they were written, so make the cocotb CI job blocking after its first green run.
+* Formal proof of the SVA properties (for example SymbiYosys or JasperGold) is not set up.
+* Add RTL injection ports for the corrected-word and claim registers, so E3 can run at RTL level too.
+* Run synthesis (`make synth`) to replace the structural gate counts.

@@ -1,0 +1,6 @@
+id: E5
+title: 17-way vs 19-way search - parity-error handling vs gate cost
+kind: npos_tradeoff
+seed: 20264
+words: 20000               # per NPOS, all with one parity-symbol error
+npos: [17, 19]

@@ -4,9 +4,15 @@
   A parity-symbol error is reported `uncorrectable` with the data intact.
   `NPOS = 19` corrects it at +24 XOR2 (shared network); regenerate the testbench
   with `python3 scripts/gen_ft_tb.py --npos 19`.
-* **Fault model.** Verification injects faults into the syndrome register only.
-  Faults elsewhere (correction register, checker itself) are covered by the same
-  consistency argument but are not separately injected yet.
+* **Fault model.** The RTL injection port hits the syndrome register. The model
+  (`rs_ssec.Fault`) also injects into the corrected-word, claim and location
+  registers (experiment E3). Faults inside the checker's own syndrome block are not
+  modelled yet. Such a fault can only cause a false alarm or a missed check, never
+  wrong data on its own.
+* **Unprotected status.** `out_L`, `out_pos` and the `no_error`/`corrected`
+  distinction do not feed the check. E3 shows that upsets there never corrupt data
+  but can mis-report them. A parity bit on `L_r`/`ne_r`, or deriving both from S′,
+  would close this gap.
 * **Miscorrection.** A double error that looks exactly like a single error at
   another position is miscorrected into a valid codeword; no d = 3 decoder can
   detect it (1 of 400 erroneous outcomes in the golden run).

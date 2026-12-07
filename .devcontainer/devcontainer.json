@@ -1,0 +1,10 @@
+{
+  "name": "rs-ssec-hbm3-decoder",
+  "build": { "dockerfile": "../Dockerfile", "context": ".." },
+  "postCreateCommand": "pip install -e '.[dev]' && pre-commit install",
+  "customizations": {
+    "vscode": {
+      "extensions": ["mshr-h.veriloghdl", "ms-python.python", "charliermarsh.ruff"]
+    }
+  }
+}

@@ -1,187 +1,180 @@
 # Self-Checking RS(19,17) SSEC Decoder for HBM3
 
 [![CI](https://github.com/<your-github-username>/rs-ssec-hbm3-decoder/actions/workflows/ci.yml/badge.svg)](https://github.com/<your-github-username>/rs-ssec-hbm3-decoder/actions/workflows/ci.yml)
-![Verilog-2005](https://img.shields.io/badge/HDL-Verilog--2005-blue)
-![Python 3.9+](https://img.shields.io/badge/model-Python%203.9%2B-blue)
+![RTL: Verilog-2005](https://img.shields.io/badge/RTL-Verilog--2005-blue)
+![Verification: cocotb | SVA | pytest](https://img.shields.io/badge/verif-cocotb%20%7C%20SVA%20%7C%20pytest-blue)
+![Reproducible](https://img.shields.io/badge/artifact-reproducible-brightgreen)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-Verilog RTL, a bit-accurate Python model and a full verification setup for a
-**single-symbol-error-correcting Reed–Solomon decoder** for HBM3 on-die ECC.
-
-The repository contains two designs:
-
-* **Paper-wise decoder**: a faithful implementation of the inverse-free decoder of
-  Kwon *et al.*, *IEEE TVLSI*, vol. 34, no. 8, pp. 2666–2670, 2026.
-* **Proposed decoder**: the same core with three modifications:
-  * **Mod 1**: one shared XOR network for all 34 constant multipliers (1,667 → 165 XOR2).
-  * **Mod 2**: a syndrome check of the corrected word against the decoder's own claim.
-  * **Mod 3**: clear and re-decode, which recovers transient faults.
+> **Abstract.** HBM3 protects each read beat with a short Reed–Solomon code over
+> 16-bit symbols, decoded directly in the read path. The inverse-free decoder of
+> Kwon *et al.* (IEEE TVLSI, 2026) corrects any single symbol error with
+> combinational logic, but it builds 34 independent constant multipliers and never
+> checks its own output. This repository provides that decoder and an improved
+> version that merges the multipliers into one shared XOR network (−90 % of that
+> logic) and recomputes the syndrome of the corrected word to verify the
+> decoder's own claim. If the check fails, it clears its state and decodes once more.
+>
+> We prove that no fault in the decoder's syndrome, claim or location registers can
+> make a word with at most one bad symbol come out as verified wrong data. We also
+> derive the exact rate at which random double errors escape any distance-3
+> decoder. Monte Carlo campaigns check both: **0 silent corruptions in 310,000
+> faulty words, all transient faults recovered**, and miscorrection rates within
+> the 95 % intervals of the formula at 10⁷ samples per point. The whole datapath
+> needs **25.9 % fewer XOR2 gates** than the original.
 
 ![Proposed decoder datapath](docs/figures/fig05_ft_arch.svg)
 
+## Contributions
+
+| # | Contribution | Where |
+|---|---|---|
+| 1 | Verified RTL of the inverse-free SSEC decoder [1] for RS(19,17) and RS(29,27) | `rtl/rs_ssec_decoder.v` |
+| 2 | **Mod 1**: shared constant-multiplier network from greedy CSE, 1,667 → 165 XOR2, exhaustively verified | `scripts/gen_cse_bank.py` |
+| 3 | **Mod 2**: output consistency check `(S′=0) ⊕ ue`, with a proof that decoder faults cannot cause silent data corruption | `rtl/rs_ssec_decoder_ft.v`, [theory](docs/theory.md) |
+| 4 | **Mod 3**: clear-and-retry that recovers every transient fault | same |
+| 5 | Exact miscorrection probability of random double errors for the inverse-free search, checked at 9 × 10⁷ samples | [theory §4](docs/theory.md#4-undetectable-miscorrection-of-multi-symbol-errors), E4 |
+| 6 | Open, reproducible verification stack: golden model, vector TBs, cocotb, SVA, statistical campaigns | `model/`, `verif/`, `experiments/` |
+
 ## Key results
 
-Results from the 584-word fault-injection test, verified in Vivado xsim and reproduced by `make test`:
+| | Paper-like reference | **Proposed** | Source |
+|---|---:|---:|---|
+| Verified-correct words, 584-word RTL test | 356 | **417** | Vivado xsim, `results/` |
+| Injected faults detected / false alarms | – | **118/118 · 0/466** | RTL test |
+| Silent data corruption, register upsets (E3) | up to **89 %** | **0 %** | `experiments/` |
+| Transient faults recovered (E2, 100k words) | 0 % | **100 %** | `experiments/` |
+| Undetectable double-error miscorrection | silent on all † | **2.32 × 10⁻⁴** | theory + E4 |
+| XOR2 gates, whole datapath (structural) | 2,949 | **2,185 (−25.9 %)** | `scripts/xor_budget.py` |
+| Latency | combinational | 4 cycles (8 on retry) | SVA-checked |
 
-| | Paper-like reference | **Proposed** |
-|---|---:|---:|
-| Words delivered verified and correct | 356 | **417** |
-| Injected decoder faults detected | – | **118 / 118** |
-| False alarms on fault-free words | – | **0 / 466** |
-| Transient faults recovered | 0 | **61 / 61** |
-| Wrong data marked as verified | 0 | **0** |
-| XOR2 gates (structural count, before synthesis) | 2,949 | **2,185 (−25.9 %)** |
-| Latency | combinational | 4 clocks (8 on retry) |
+† The paper-wise datapath has no uncorrectable output. "Paper-like reference" is the same core with an uncorrectable flag added and the check disabled.
 
-More detail: [docs/results.md](docs/results.md) · per-word data: [results/fault_injection_584.csv](results/fault_injection_584.csv)
+<table><tr>
+<td><img src="docs/figures/experiments/e3_fault_sites.svg" width="420"></td>
+<td><img src="docs/figures/experiments/e4_miscorrection.svg" width="420"></td>
+</tr></table>
+
+Every number above is regenerated by a command in [ARTIFACT.md](ARTIFACT.md).
 
 ## Repository structure
 
 ```
 rs-ssec-hbm3-decoder/
-├── rtl/                               Synthesizable Verilog-2005
-│   ├── gf16_func.vh                   GF(2^16) constant functions, poly 0x1100B (GF16_POLY)
-│   ├── gf16_cmul.v                    one constant multiplier (paper mapping)
-│   ├── gf16_cmul_bank_cse_p17.v       [generated] Mod 1 shared network, 34 products
-│   ├── gf16_cmul_bank_cse_p19.v       [generated] Mod 1 shared network, 38 products
-│   ├── rs_syndrome.v                  S1, S2 (Horner form)
-│   ├── rs_ssec_err_vec_gen.v          location + magnitude cells (NPOS, USE_CSE)
-│   ├── rs_ssec_decoder.v              TOP: paper-wise combinational decoder
-│   ├── rs_ssec_decoder_ft.v           TOP: proposed decoder, FSM + Mods 1–3
-│   └── rtl.f                          file list
-├── tb/                                Self-checking testbenches
-│   ├── tb_rs_ssec_decoder.v           paper-wise RS(19,17), 100 vectors
-│   ├── tb_rs_ssec_decoder_29_27.v     [generated] paper-wise RS(29,27), 150 vectors
-│   ├── tb_rs_ssec_decoder_ft.v        [generated] DUT vs REF, 584 words + fault injection
-│   ├── tb_hbm3_codeword_check.v       field-polynomial / symbol-order check
-│   └── data/hbm3_codewords.mem
-├── model/rs_ssec/                     Bit-accurate Python reference model (pip-installable)
-│   ├── gf16.py                        field arithmetic, constant matrices
-│   ├── codec.py                       encoder, syndromes, packing
-│   └── decoder.py                     paper-wise and self-checking decoders, fault model
-├── scripts/                           Generators (deterministic, checked in CI)
-│   ├── gen_cse_bank.py                Paar greedy CSE → Verilog, exhaustive self-check
-│   ├── gen_ft_tb.py                   584-word fault-injection testbench
-│   ├── gen_vectors.py                 baseline vectors, polynomial check
-│   └── export_results.py              results/*.csv and summary.md from the model
-├── tests/                             pytest: field, codec, every TB vector, headline numbers
-├── sim/
-│   ├── run.sh                         regression runner (Icarus Verilog or Vivado xsim)
-│   ├── regress.list                   testbenches and pass patterns
-│   └── vivado_project.tcl             creates a Vivado GUI project
-├── syn/vivado/synth_compare.tcl       OOC synthesis: paper, +Mod 1, FT original, FT proposed
-├── results/                           fault_injection_584.csv, summary.md
+├── rtl/                          Synthesizable Verilog-2005 IP
+│   ├── rs_ssec_decoder_ft.v      ★ TOP: proposed self-checking decoder (FSM, Mods 1–3)
+│   ├── rs_ssec_decoder.v         ★ TOP: paper-wise combinational decoder
+│   ├── rs_ssec_err_vec_gen.v     location + magnitude cells (NPOS, USE_CSE)
+│   ├── rs_syndrome.v             S1, S2 (Horner form)
+│   ├── gf16_cmul.v               constant multiplier (paper mapping)
+│   ├── gf16_cmul_bank_cse_p17.v  [generated] shared network, 34 products
+│   ├── gf16_cmul_bank_cse_p19.v  [generated] shared network, 38 products
+│   ├── gf16_func.vh              GF(2^16) constant functions, poly 0x1100B
+│   └── rtl.f                     file list
+├── verif/                        Verification
+│   ├── tb/                       self-checking vector testbenches (100 / 150 / 584 words, poly check)
+│   ├── cocotb/                   constrained-random bench, model scoreboard, functional coverage
+│   └── sva/                      19 assertions + 23 covers, bound to the decoder
+├── model/rs_ssec/                Golden reference model (pip-installable)
+│   ├── gf16.py  codec.py         field arithmetic, encoder, syndromes
+│   ├── decoder.py                paper-wise + self-checking decoders, 4-site fault model
+│   └── fast.py                   vectorised syndrome-domain evaluator, exact miscorrection formula
+├── experiments/                  Reproducible studies
+│   ├── configs/E1…E5.yaml        one file per experiment (seeded)
+│   ├── run.py  plot.py  lib/     runner (parallel, provenance), Wilson CIs, figures
+│   └── results/E*/               summary.json + table.md per experiment
+├── tests/                        pytest: 65 tests (field, codec, theorems, every TB vector, freshness)
+├── scripts/                      generators, results export, structural XOR budget
+├── sim/                          regression runner (Icarus / xsim / xsim+SVA), Vivado project
+├── syn/vivado/                   out-of-context synthesis of the four variants
+├── results/                      584-word per-vector CSV and summary
 ├── docs/
-│   ├── architecture.md                code, datapath, interface, parameters
-│   ├── verification.md                model, testbenches, how to run, status
-│   ├── results.md                     tables, charts, waveforms
-│   ├── design-notes.md                design choices and limitations
-│   ├── figures/                       12 IEEE-style figures (SVG, PDF, 600-dpi PNG)
-│   │   └── src/                       TikZ sources + build.sh
-│   ├── waveforms/                     Vivado xsim screenshots
-│   └── paper/                         IEEE-format project paper (PDF)
-├── .github/                           CI workflow, PR and issue templates
-├── Makefile                           make help
-├── pyproject.toml                     model package + pytest config
-├── CITATION.cff  CHANGELOG.md  CONTRIBUTING.md  LICENSE
-└── README.md
+│   ├── theory.md                 lemmas, theorems and proofs
+│   ├── ip-datasheet.md           interface, timing, integration checklist
+│   ├── architecture.md           datapath, parameters
+│   ├── verification.md           verification plan and status (L0–L6)
+│   ├── results.md                all tables and figures
+│   ├── design-notes.md           decisions and limitations
+│   ├── related-work.md           positioning
+│   ├── figures/                  12 IEEE-style figures (TikZ sources) + experiment plots
+│   ├── waveforms/                Vivado xsim captures
+│   └── paper/                    IEEE-format paper (PDF)
+├── .github/                      CI (model ×2 Python, ruff, experiments, Icarus, cocotb, Verilator), release, templates
+├── Dockerfile  .devcontainer/    pinned open-source toolchain
+├── ARTIFACT.md                   claim → command → expected output
+├── Makefile                      `make help`
+└── pyproject.toml  CITATION.cff  CHANGELOG.md  CONTRIBUTING.md  LICENSE  .pre-commit-config.yaml
 ```
 
 ## Quick start
 
 ```bash
-git clone https://github.com/<your-github-username>/rs-ssec-hbm3-decoder.git
-cd rs-ssec-hbm3-decoder
-make install      # Python model + pytest
-make test         # model vs every testbench vector, headline numbers
-make sim          # RTL regression with Icarus Verilog (all four testbenches)
+git clone https://github.com/<your-github-username>/rs-ssec-hbm3-decoder.git && cd rs-ssec-hbm3-decoder
+make install        # model + test, experiment and cocotb extras
+make test           # 65 model tests in seconds
+make sim            # RTL regression (Icarus Verilog)
+make cocotb         # constrained-random RTL vs model
+make reproduce      # every model-side claim + experiments + plots (~2 min)
 ```
 
-With Vivado:
+No local toolchain? Use `make docker`, then
+`docker run --rm -v "$PWD":/work -w /work rs-ssec-dev make test sim cocotb`, or open the repo in the dev container.
 
-```bash
-make sim-xsim                      # batch regression with xsim
-make project                       # GUI project in build/vivado/rs_ssec.xpr
-make synth PART=xc7a100tcsg324-1   # area/timing of all four variants → syn/vivado/reports/
-```
+With Vivado: `make sim-xsim`, `make sim-sva` (assertions), `make project` (GUI), and `make synth PART=xc7a100tcsg324-1`.
 
-In the Vivado GUI, add `rtl/*.v` and `rtl/gf16_func.vh` as design sources and `tb/*.v` as
-simulation sources. Set the top to `tb_rs_ssec_decoder_ft` and run `run all`. Expect:
-
-```
-*** TB_RS_SSEC_DECODER_FT PASSED (584 vectors) ***
-```
-
-## Using the decoder
+## Using the IP
 
 ```verilog
 rs_ssec_decoder_ft #(.N(19), .K(17), .NPOS(17), .USE_CSE(1), .ENABLE_CHECK(1)) u_dec (
     .clk(clk), .rst_n(rst_n),
     .in_valid(rd_valid), .in_ready(rd_ready), .in_cw(rd_word),
-    .inj_en(1'b0), .inj_persistent(1'b0), .inj_mask(32'd0),     // verification only
+    .inj_en(1'b0), .inj_persistent(1'b0), .inj_mask(32'd0),      // verification only
     .out_valid(dec_valid), .out_data(dec_data), .out_cw(), .out_L(), .out_pos(),
     .verified(dec_ok), .no_error(), .corrected(), .uncorrectable(dec_ue),
     .fault_detected(dec_fault), .recovered(), .recovery_fail(dec_fail),
     .cnt_words(), .cnt_faults(), .cnt_recovered());
 ```
 
-Use `out_data` only when `verified` is high. The full port and parameter tables are in
-[docs/architecture.md](docs/architecture.md).
+Use `out_data` only when `out_valid && verified`. Exactly one of `verified`, `uncorrectable`
+and `recovery_fail` is high with each result. The full interface, timing and integration
+checklist are in the [IP datasheet](docs/ip-datasheet.md).
 
-| Status flag | Meaning |
-|---|---|
-| `verified` | output passed the syndrome check |
-| `no_error` / `corrected` | verified, with no error / with one data symbol corrected |
-| `uncorrectable` | both attempts agree the word cannot be corrected |
-| `fault_detected` | an inconsistency was seen, or a retry changed the outcome |
-| `recovered` | first attempt failed, second verified (transient fault) |
-| `recovery_fail` | still inconsistent after the retry (permanent fault) |
+## Verification at a glance
 
-## How it works
+| Layer | Method | Status |
+|---|---|---|
+| Proofs | [docs/theory.md](docs/theory.md) | each statement mechanically checked |
+| Model | 65 pytest tests incl. every stored TB expectation | passing |
+| RTL vectors | 4 self-checking testbenches | passing in Vivado xsim |
+| RTL random | cocotb + model scoreboard + coverage closure | in CI |
+| RTL properties | 19 SVA assertions, 23 covers | `make sim-sva` |
+| Statistics | E1–E5, > 3 × 10⁵ faulty words, 9 × 10⁷ error patterns | [results](docs/results.md) |
 
-| | |
-|---|---|
-| ![paper](docs/figures/fig01_paper_arch.svg) | **Baseline.** 17 position cells test `S1·αⁱ ⊕ S2 = 0` and add `S1·α⁻ⁱ`. No inverse, no LUT. |
-| ![cse](docs/figures/fig04_cse.svg) | **Mod 1.** All constant products are built from one shared XOR network. The generator checks it over all 65,536 inputs. |
-| ![check](docs/figures/fig06_checker.svg) | **Mods 2 and 3.** `consistent = (S′ = 0) ⊕ ue`. Because the code has distance 3, any wrong correction of a word with at most one bad symbol makes S′ ≠ 0. |
-
-## Verification
-
-The **Python model** in `model/rs_ssec/` is the golden reference. The pytest suite checks
-three things:
-
-* The model reproduces every expected value stored in the four testbenches.
-* The generators rebuild the committed RTL and testbenches byte for byte.
-* The headline numbers in this README are correct.
-
-CI runs the model tests, the Icarus Verilog regression and a Verilator lint on every push.
-See [docs/verification.md](docs/verification.md).
-
-| Check | Result |
-|---|---|
-| Paper-wise RS(19,17) / RS(29,27), Vivado xsim | 100/100, 150/150 |
-| Proposed decoder, 584 words with fault injection, Vivado xsim | passed, bit-exact |
-| Model test suite | 24/24 |
+Details and open items: [docs/verification.md](docs/verification.md).
 
 ## Limitations
 
-* Synthesis area and timing are not yet measured. The cost figures above are structural gate counts.
-* With the paper's 17-way search, errors in parity symbols are flagged rather than corrected (the data is intact). `NPOS = 19` fixes this.
-* Faults were injected into the syndrome register only.
-
-More in [docs/design-notes.md](docs/design-notes.md).
+* Gate counts are structural. FPGA synthesis is scripted (`make synth`) but not yet reported.
+* `out_L`, `out_pos` and the `no_error`/`corrected` distinction are not covered by the check (E3). They never affect data.
+* With the paper's 17-way search, parity-symbol errors are flagged, not corrected. `NPOS = 19` fixes this for +24 XOR2 (E5).
 
 ## Citation
 
-If you use this work, please cite the base paper and this repository (see [CITATION.cff](CITATION.cff)):
+```bibtex
+@misc{das2026rsssec,
+  author = {Riya Das},
+  title  = {A Self-Checking, Area-Efficient Single-Symbol-Correcting Reed--Solomon Decoder for {HBM3}},
+  year   = {2026},
+  note   = {Coding Theory \& Practice project, BITS Pilani Hyderabad Campus},
+  howpublished = {\url{https://github.com/<your-github-username>/rs-ssec-hbm3-decoder}}
+}
+```
 
-> J. Kwon, J. Kim, J. Yoon, H. Jeong, and I.-C. Park, "A hardware-efficient Reed–Solomon
-> decoding architecture for single-symbol error correcting in high-bandwidth memory,"
-> *IEEE Trans. VLSI Syst.*, vol. 34, no. 8, pp. 2666–2670, Aug. 2026.
+Base paper: [1] J. Kwon, J. Kim, J. Yoon, H. Jeong, and I.-C. Park, "A hardware-efficient Reed–Solomon
+decoding architecture for single-symbol error correcting in high-bandwidth memory," *IEEE Trans. VLSI
+Syst.*, vol. 34, no. 8, pp. 2666–2670, Aug. 2026.
 
 ## Author
 
-**Riya Das**, M.E. Communication, BITS Pilani, Hyderabad Campus.
-Coding Theory & Practice course project, supervised by **Prof. Runa Kumari**.
-
+**Riya Das**, M.E. Communication, BITS Pilani, Hyderabad Campus. Supervised by **Prof. Runa Kumari**.
 Released under the [MIT License](LICENSE).

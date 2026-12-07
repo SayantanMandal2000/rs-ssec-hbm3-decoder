@@ -1,0 +1,24 @@
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^(verif/tb/tb_rs_ssec_decoder_ft\.v|verif/tb/tb_rs_ssec_decoder_29_27\.v|rtl/gf16_cmul_bank_cse_p1[79]\.v)$
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-added-large-files
+        args: [--maxkb=2048]
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.6.9
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+  - repo: local
+    hooks:
+      - id: model-tests
+        name: model tests (fast)
+        entry: python3 -m pytest -q -m "not slow"
+        language: system
+        pass_filenames: false
+        files: ^(model|tests|scripts|verif/tb)/

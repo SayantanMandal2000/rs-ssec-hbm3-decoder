@@ -1,0 +1,4 @@
+id: E1
+title: Reproduce the 584-word RTL fault-injection test from the model
+kind: tb_reproduction
+testbench: verif/tb/tb_rs_ssec_decoder_ft.v

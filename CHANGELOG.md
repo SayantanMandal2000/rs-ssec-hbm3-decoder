@@ -2,6 +2,20 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.1.0] - 2026-12-07
+### Added
+- `docs/theory.md`: lemmas and theorems (detection guarantee, recovery, exact double-error miscorrection rate) with proofs.
+- Experiments framework (`experiments/`): seeded YAML configs E1-E5, parallel runner with provenance, Wilson intervals, figures.
+- Model: `Fault` objects for four state registers (syndrome, corrected word, claim, location); vectorised evaluator `rs_ssec.fast`.
+- `verif/sva`: 19 port-level assertions and 23 covers, bound with `make sim-sva`.
+- `verif/cocotb`: constrained-random bench with model scoreboard and coverage closure.
+- `scripts/xor_budget.py`: structural gate budget computed from the field.
+- IP datasheet, verification plan (L0-L6), related work, ARTIFACT.md, CODEOWNERS.
+- Dockerfile, dev container, pre-commit, ruff; CI matrix (Python 3.9/3.12, ruff, experiments, Icarus, cocotb, Verilator); release workflow.
+### Changed
+- Testbenches moved to `verif/tb/`.
+- Model position decode now follows the RTL (highest set bit of L) under multi-bit location faults.
+
 ## [1.0.0] - 2026-12-07
 ### Added
 - Paper-wise inverse-free decoder `rs_ssec_decoder` (Kwon et al., TVLSI 2026), parameterised for RS(19,17) and RS(29,27).
