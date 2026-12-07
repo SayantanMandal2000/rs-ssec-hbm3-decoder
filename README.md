@@ -162,7 +162,7 @@ Details and open items: [docs/verification.md](docs/verification.md).
 
 ```bibtex
 @misc{das2026rsssec,
-  author = {Riya Das},
+  author = {Riya Das and Sayantan Mandal},
   title  = {A Self-Checking, Area-Efficient Single-Symbol-Correcting Reed--Solomon Decoder for {HBM3}},
   year   = {2026},
   note   = {Coding Theory \& Practice project, BITS Pilani Hyderabad Campus},
@@ -174,7 +174,12 @@ Base paper: [1] J. Kwon, J. Kim, J. Yoon, H. Jeong, and I.-C. Park, "A hardware-
 decoding architecture for single-symbol error correcting in high-bandwidth memory," *IEEE Trans. VLSI
 Syst.*, vol. 34, no. 8, pp. 2666–2670, Aug. 2026.
 
-## Author
+## Authors and maintainers
 
-**Riya Das**, M.E. Communication, BITS Pilani, Hyderabad Campus. Supervised by **Prof. Runa Kumari**.
+| | Role |
+|---|---|
+| **Riya Das** | M.E. Communication, BITS Pilani, Hyderabad Campus; project author, supervised by **Prof. Runa Kumari** |
+| **Sayantan Mandal** | co-author and maintainer |
+
+Both maintainers commit through reviewed pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md#working-together).
 Released under the [MIT License](LICENSE).

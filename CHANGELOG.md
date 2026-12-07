@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+### Added
+- Sayantan Mandal as co-author and maintainer (README, CITATION.cff, pyproject.toml, LICENSE).
+- Two-maintainer workflow: CODEOWNERS review rule, branch-protection recipe, branch naming, pair-commit trailers (CONTRIBUTING.md).
+- `.mailmap` and `scripts/fix_authorship.sh` to put real author emails on the history before the first push.
+### Changed
+- The repository no longer stores a local git identity; each maintainer uses their own.
+
 ## [1.1.0] - 2026-12-07
 ### Added
 - `docs/theory.md`: lemmas and theorems (detection guarantee, recovery, exact double-error miscorrection rate) with proofs.

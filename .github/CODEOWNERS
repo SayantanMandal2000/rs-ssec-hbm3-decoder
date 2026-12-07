@@ -1,2 +1,4 @@
-# Default reviewers
-*   @<your-github-username>
+# Both maintainers own the whole repository. With branch protection set to
+# "Require review from Code Owners", every pull request needs the *other*
+# maintainer's approval (GitHub never counts the PR author's own review).
+*   @<riya-github-username> @<sayantan-github-username>
