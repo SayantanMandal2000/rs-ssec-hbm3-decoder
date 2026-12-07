@@ -1,0 +1,196 @@
+{
+  "samples": 10000000,
+  "results": [
+    {
+      "code": "RS(19,17)",
+      "npos": 17,
+      "weight": 2,
+      "miscorrection": {
+        "k": 2261,
+        "n": 10000000,
+        "p": 0.0002261,
+        "ci95": [
+          0.00021697144036238102,
+          0.0002356125316614193
+        ]
+      },
+      "theory": 0.00023209775411290874,
+      "theory_kind": "exact"
+    },
+    {
+      "code": "RS(19,17)",
+      "npos": 17,
+      "weight": 3,
+      "miscorrection": {
+        "k": 2609,
+        "n": 10000000,
+        "p": 0.0002609,
+        "ci95": [
+          0.0002510802631350429,
+          0.0002711036821522143
+        ]
+      },
+      "theory": 0.0002593954560019531,
+      "theory_kind": "uniform-syndrome approximation npos/(2^16+1)"
+    },
+    {
+      "code": "RS(19,17)",
+      "npos": 17,
+      "weight": 4,
+      "miscorrection": {
+        "k": 2619,
+        "n": 10000000,
+        "p": 0.0002619,
+        "ci95": [
+          0.0002520611062928813,
+          0.0002721228382260845
+        ]
+      },
+      "theory": 0.0002593954560019531,
+      "theory_kind": "uniform-syndrome approximation npos/(2^16+1)"
+    },
+    {
+      "code": "RS(19,17)",
+      "npos": 19,
+      "weight": 2,
+      "miscorrection": {
+        "k": 2662,
+        "n": 10000000,
+        "p": 0.0002662,
+        "ci95": [
+          0.0002562791457928769,
+          0.0002765047954224356
+        ]
+      },
+      "theory": 0.00025940337224383917,
+      "theory_kind": "exact"
+    },
+    {
+      "code": "RS(19,17)",
+      "npos": 19,
+      "weight": 3,
+      "miscorrection": {
+        "k": 2971,
+        "n": 10000000,
+        "p": 0.0002971,
+        "ci95": [
+          0.0002866086709503548,
+          0.0003079752465247513
+        ]
+      },
+      "theory": 0.0002899125684727711,
+      "theory_kind": "uniform-syndrome approximation npos/(2^16+1)"
+    },
+    {
+      "code": "RS(19,17)",
+      "npos": 19,
+      "weight": 4,
+      "miscorrection": {
+        "k": 2842,
+        "n": 10000000,
+        "p": 0.0002842,
+        "ci95": [
+          0.0002739430383658972,
+          0.00029484088902016883
+        ]
+      },
+      "theory": 0.0002899125684727711,
+      "theory_kind": "uniform-syndrome approximation npos/(2^16+1)"
+    },
+    {
+      "code": "RS(29,27)",
+      "npos": 27,
+      "weight": 2,
+      "miscorrection": {
+        "k": 3755,
+        "n": 10000000,
+        "p": 0.0003755,
+        "ci95": [
+          0.0003636823742884111,
+          0.00038770148295264387
+        ]
+      },
+      "theory": 0.00038358024009281695,
+      "theory_kind": "exact"
+    },
+    {
+      "code": "RS(29,27)",
+      "npos": 27,
+      "weight": 3,
+      "miscorrection": {
+        "k": 4082,
+        "n": 10000000,
+        "p": 0.0004082,
+        "ci95": [
+          0.0003958706896232781,
+          0.00042091314249464567
+        ]
+      },
+      "theory": 0.00041198101835604315,
+      "theory_kind": "uniform-syndrome approximation npos/(2^16+1)"
+    },
+    {
+      "code": "RS(29,27)",
+      "npos": 27,
+      "weight": 4,
+      "miscorrection": {
+        "k": 4121,
+        "n": 10000000,
+        "p": 0.0004121,
+        "ci95": [
+          0.00039971105408562456,
+          0.0004248727750359625
+        ]
+      },
+      "theory": 0.00041198101835604315,
+      "theory_kind": "uniform-syndrome approximation npos/(2^16+1)"
+    }
+  ],
+  "full_model_crosscheck": {
+    "words": 3000,
+    "agree": 3000
+  },
+  "id": "E4",
+  "title": "Miscorrection of multi-symbol errors, measured vs exact theory",
+  "quick": false,
+  "config": {
+    "id": "E4",
+    "title": "Miscorrection of multi-symbol errors, measured vs exact theory",
+    "kind": "multi_error",
+    "seed": 20263,
+    "samples": 10000000,
+    "validate_full_model": 3000,
+    "weights": [
+      2,
+      3,
+      4
+    ],
+    "codes": [
+      {
+        "n": 19,
+        "k": 17,
+        "npos": 17
+      },
+      {
+        "n": 19,
+        "k": 17,
+        "npos": 19
+      },
+      {
+        "n": 29,
+        "k": 27,
+        "npos": 27
+      }
+    ]
+  },
+  "runtime_s": 48.2,
+  "provenance": {
+    "config_sha256": "6a6345a0fa114847",
+    "git_commit": "ce92962",
+    "git_dirty": false,
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "platform": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
+    "utc": "2026-12-07T18:25:54Z"
+  }
+}

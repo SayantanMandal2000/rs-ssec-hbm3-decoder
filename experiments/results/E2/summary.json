@@ -1,0 +1,320 @@
+{
+  "words_per_fault_model": 50000,
+  "outcomes": {
+    "correct": "verified, data correct, no fault flag (fault masked or absent)",
+    "recovered": "fault detected and corrected by re-decoding; data verified and correct",
+    "DUE": "detected unrecoverable: output not verified (flagged to the system)",
+    "SDC": "silent data corruption: output marked verified but data wrong"
+  },
+  "results": [
+    {
+      "fault_model": {
+        "name": "SEU, 1 bit, transient",
+        "site": "syndrome",
+        "mask": "single_bit",
+        "persistent": false
+      },
+      "words": 50000,
+      "decoders": {
+        "proposed": {
+          "correct": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "recovered": {
+            "k": 50000,
+            "n": 50000,
+            "p": 1.0,
+            "ci95": [
+              0.9999231767258548,
+              0.9999999999999999
+            ]
+          },
+          "DUE": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "SDC": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          }
+        },
+        "reference": {
+          "correct": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "recovered": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "DUE": {
+            "k": 49992,
+            "n": 50000,
+            "p": 0.99984,
+            "ci95": [
+              0.9996842794421167,
+              0.9999189218671859
+            ]
+          },
+          "SDC": {
+            "k": 8,
+            "n": 50000,
+            "p": 0.00016,
+            "ci95": [
+              8.107813281404951e-05,
+              0.0003157205578832246
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fault_model": {
+        "name": "random mask, transient",
+        "site": "syndrome",
+        "mask": "random",
+        "persistent": false
+      },
+      "words": 50000,
+      "decoders": {
+        "proposed": {
+          "correct": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "recovered": {
+            "k": 50000,
+            "n": 50000,
+            "p": 1.0,
+            "ci95": [
+              0.9999231767258548,
+              0.9999999999999999
+            ]
+          },
+          "DUE": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "SDC": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          }
+        },
+        "reference": {
+          "correct": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "recovered": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "DUE": {
+            "k": 49989,
+            "n": 50000,
+            "p": 0.99978,
+            "ci95": [
+              0.9996060635442185,
+              0.999877146983877
+            ]
+          },
+          "SDC": {
+            "k": 11,
+            "n": 50000,
+            "p": 0.00022,
+            "ci95": [
+              0.00012285301612294255,
+              0.0003939364557814342
+            ]
+          }
+        }
+      }
+    },
+    {
+      "fault_model": {
+        "name": "random mask, permanent",
+        "site": "syndrome",
+        "mask": "random",
+        "persistent": true
+      },
+      "words": 50000,
+      "decoders": {
+        "proposed": {
+          "correct": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "recovered": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "DUE": {
+            "k": 50000,
+            "n": 50000,
+            "p": 1.0,
+            "ci95": [
+              0.9999231767258548,
+              0.9999999999999999
+            ]
+          },
+          "SDC": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          }
+        },
+        "reference": {
+          "correct": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "recovered": {
+            "k": 0,
+            "n": 50000,
+            "p": 0.0,
+            "ci95": [
+              0.0,
+              7.682327414500052e-05
+            ]
+          },
+          "DUE": {
+            "k": 49993,
+            "n": 50000,
+            "p": 0.99986,
+            "ci95": [
+              0.9997110171107514,
+              0.9999321811256202
+            ]
+          },
+          "SDC": {
+            "k": 7,
+            "n": 50000,
+            "p": 0.00014,
+            "ci95": [
+              6.781887437968768e-05,
+              0.00028898288924855225
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "id": "E2",
+  "title": "Monte Carlo fault campaign at the RTL injection point (syndrome register)",
+  "quick": false,
+  "config": {
+    "id": "E2",
+    "title": "Monte Carlo fault campaign at the RTL injection point (syndrome register)",
+    "kind": "fault_campaign",
+    "seed": 20261,
+    "words": 50000,
+    "error_mix": {
+      "clean": 0.3,
+      "single_data": 0.7
+    },
+    "fault_models": [
+      {
+        "name": "SEU, 1 bit, transient",
+        "site": "syndrome",
+        "mask": "single_bit",
+        "persistent": false
+      },
+      {
+        "name": "random mask, transient",
+        "site": "syndrome",
+        "mask": "random",
+        "persistent": false
+      },
+      {
+        "name": "random mask, permanent",
+        "site": "syndrome",
+        "mask": "random",
+        "persistent": true
+      }
+    ],
+    "decoders": [
+      "proposed",
+      "reference"
+    ]
+  },
+  "runtime_s": 11.2,
+  "provenance": {
+    "config_sha256": "f7e3187c32760231",
+    "git_commit": "ce92962",
+    "git_dirty": false,
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "platform": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
+    "utc": "2026-12-07T18:24:54Z"
+  }
+}

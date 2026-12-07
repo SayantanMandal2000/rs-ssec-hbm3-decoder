@@ -1,0 +1,108 @@
+{
+  "words": 584,
+  "results": {
+    "proposed": {
+      "correct": {
+        "k": 356,
+        "n": 584,
+        "p": 0.6095890410958904,
+        "ci95": [
+          0.5694299636520722,
+          0.6483158215070571
+        ]
+      },
+      "recovered": {
+        "k": 61,
+        "n": 584,
+        "p": 0.10445205479452055,
+        "ci95": [
+          0.08217802742896939,
+          0.1318957792622984
+        ]
+      },
+      "DUE": {
+        "k": 167,
+        "n": 584,
+        "p": 0.285958904109589,
+        "ci95": [
+          0.25080239868240334,
+          0.32391286467867225
+        ]
+      },
+      "SDC": {
+        "k": 0,
+        "n": 584,
+        "p": 0.0,
+        "ci95": [
+          0.0,
+          0.006534855211472695
+        ]
+      }
+    },
+    "reference": {
+      "correct": {
+        "k": 356,
+        "n": 584,
+        "p": 0.6095890410958904,
+        "ci95": [
+          0.5694299636520722,
+          0.6483158215070571
+        ]
+      },
+      "recovered": {
+        "k": 0,
+        "n": 584,
+        "p": 0.0,
+        "ci95": [
+          0.0,
+          0.006534855211472695
+        ]
+      },
+      "DUE": {
+        "k": 228,
+        "n": 584,
+        "p": 0.3904109589041096,
+        "ci95": [
+          0.3516841784929429,
+          0.43057003634792784
+        ]
+      },
+      "SDC": {
+        "k": 0,
+        "n": 584,
+        "p": 0.0,
+        "ci95": [
+          0.0,
+          0.006534855211472695
+        ]
+      }
+    }
+  },
+  "classes": {
+    "clean": 125,
+    "double error": 53,
+    "permanent fault": 57,
+    "single data error": 231,
+    "single parity error": 57,
+    "transient fault": 61
+  },
+  "id": "E1",
+  "title": "Reproduce the 584-word RTL fault-injection test from the model",
+  "quick": false,
+  "config": {
+    "id": "E1",
+    "title": "Reproduce the 584-word RTL fault-injection test from the model",
+    "kind": "tb_reproduction",
+    "testbench": "verif/tb/tb_rs_ssec_decoder_ft.v"
+  },
+  "runtime_s": 0.1,
+  "provenance": {
+    "config_sha256": "3ada6fee9949af81",
+    "git_commit": "ce92962",
+    "git_dirty": false,
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "platform": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
+    "utc": "2026-12-07T18:24:43Z"
+  }
+}

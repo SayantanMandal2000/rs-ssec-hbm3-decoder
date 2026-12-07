@@ -1,0 +1,79 @@
+{
+  "words": 20000,
+  "results": [
+    {
+      "npos": 17,
+      "parity_errors_corrected": {
+        "k": 0,
+        "n": 20000,
+        "p": 0.0,
+        "ci95": [
+          0.0,
+          0.00019203605610462553
+        ]
+      },
+      "parity_errors_verified_correct": {
+        "k": 0,
+        "n": 20000,
+        "p": 0.0,
+        "ci95": [
+          0.0,
+          0.00019203605610462553
+        ]
+      },
+      "constant_products": 34,
+      "xor2_independent": 1667,
+      "xor2_shared": 165,
+      "depth_shared": 5
+    },
+    {
+      "npos": 19,
+      "parity_errors_corrected": {
+        "k": 20000,
+        "n": 20000,
+        "p": 1.0,
+        "ci95": [
+          0.9998079639438954,
+          0.9999999999999999
+        ]
+      },
+      "parity_errors_verified_correct": {
+        "k": 20000,
+        "n": 20000,
+        "p": 1.0,
+        "ci95": [
+          0.9998079639438954,
+          0.9999999999999999
+        ]
+      },
+      "constant_products": 38,
+      "xor2_independent": 2131,
+      "xor2_shared": 189,
+      "depth_shared": 6
+    }
+  ],
+  "id": "E5",
+  "title": "17-way vs 19-way search - parity-error handling vs gate cost",
+  "quick": false,
+  "config": {
+    "id": "E5",
+    "title": "17-way vs 19-way search - parity-error handling vs gate cost",
+    "kind": "npos_tradeoff",
+    "seed": 20264,
+    "words": 20000,
+    "npos": [
+      17,
+      19
+    ]
+  },
+  "runtime_s": 3.1,
+  "provenance": {
+    "config_sha256": "760402366bfde930",
+    "git_commit": "ce92962",
+    "git_dirty": false,
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "platform": "Linux-6.18.44-fc-v1300-x86_64-with-glibc2.39",
+    "utc": "2026-12-07T18:25:57Z"
+  }
+}
