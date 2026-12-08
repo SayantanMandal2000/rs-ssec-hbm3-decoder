@@ -4,6 +4,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 ### Added
+- Open-source VLSI flow (`flow/`, `flow/README.md`): Verilator lint with waivers (5 configurations), Verible lint,
+  Verilator simulation (`--binary --timing`), FST waveforms for Icarus and Verilator, Yosys + ABC synthesis of the
+  four variants with a report (cells, XOR, flip-flops, depth, transistors), sky130 standard-cell mapping with
+  optional OpenSTA, Yosys SAT equivalence proofs of Mod 1, SymbiYosys bounded proofs (F1-F10) under arbitrary
+  faults, experimental OpenLane 2 RTL-to-GDS.
+- CI workflow `eda.yml` (OSS CAD Suite; advisory until `EDA_BLOCKING=true`), manual `rtl2gds.yml`.
+- Docker image now bundles the OSS CAD Suite and Verible.
 - Sayantan Mandal as co-author and maintainer (README, CITATION.cff, pyproject.toml, LICENSE).
 - Two-maintainer workflow: CODEOWNERS review rule, branch-protection recipe, branch naming, pair-commit trailers (CONTRIBUTING.md).
 - `.mailmap` and `scripts/fix_authorship.sh` to put real author emails on the history before the first push.

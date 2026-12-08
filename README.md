@@ -74,6 +74,7 @@ rs-ssec-hbm3-decoder/
 ├── verif/                        Verification
 │   ├── tb/                       self-checking vector testbenches (100 / 150 / 584 words, poly check)
 │   ├── cocotb/                   constrained-random bench, model scoreboard, functional coverage
+│   ├── formal/                   SymbiYosys harness: F1–F10 under any input and any fault
 │   └── sva/                      19 assertions + 23 covers, bound to the decoder
 ├── model/rs_ssec/                Golden reference model (pip-installable)
 │   ├── gf16.py  codec.py         field arithmetic, encoder, syndromes
@@ -85,7 +86,8 @@ rs-ssec-hbm3-decoder/
 │   └── results/E*/               summary.json + table.md per experiment
 ├── tests/                        pytest: 65 tests (field, codec, theorems, every TB vector, freshness)
 ├── scripts/                      generators, results export, structural XOR budget
-├── sim/                          regression runner (Icarus / xsim / xsim+SVA), Vivado project
+├── flow/                         open-source EDA: Verilator/Verible lint, Yosys synth + sky130, SBY formal, equivalence, OpenLane
+├── sim/                          regression runner (Icarus / Verilator / xsim / xsim+SVA, FST waves), Vivado project
 ├── syn/vivado/                   out-of-context synthesis of the four variants
 ├── results/                      584-word per-vector CSV and summary
 ├── docs/
@@ -99,7 +101,7 @@ rs-ssec-hbm3-decoder/
 │   ├── figures/                  12 IEEE-style figures (TikZ sources) + experiment plots
 │   ├── waveforms/                Vivado xsim captures
 │   └── paper/                    IEEE-format paper (PDF)
-├── .github/                      CI (model ×2 Python, ruff, experiments, Icarus, cocotb, Verilator), release, templates
+├── .github/                      CI: model, ruff, experiments, cocotb; open-source EDA (lint, 2 simulators, synth, equiv, formal); RTL-to-GDS; release
 ├── Dockerfile  .devcontainer/    pinned open-source toolchain
 ├── ARTIFACT.md                   claim → command → expected output
 ├── Makefile                      `make help`
@@ -120,6 +122,18 @@ make reproduce      # every model-side claim + experiments + plots (~2 min)
 No local toolchain? Use `make docker`, then
 `docker run --rm -v "$PWD":/work -w /work rs-ssec-dev make test sim cocotb`, or open the repo in the dev container.
 
+Open-source VLSI flow ([flow/README.md](flow/README.md)), run in CI:
+
+| | Tool | Command |
+|---|---|---|
+| Lint | Verilator `-Wall`, Verible | `make lint lint-verible` |
+| Simulation | Icarus Verilog, Verilator 5, GTKWave | `make sim sim-verilator waves` |
+| Formal equivalence of Mod 1 | Yosys SAT | `make equiv` |
+| Bounded property proofs | SymbiYosys + Yices | `make formal` |
+| Synthesis | Yosys + ABC (generic, sky130) | `make synth-yosys sky130` |
+| RTL-to-GDS (experimental) | OpenLane 2 | `make openlane` |
+
+`make oss` runs the whole open-source flow; the Docker image contains every tool.
 With Vivado: `make sim-xsim`, `make sim-sva` (assertions), `make project` (GUI), and `make synth PART=xc7a100tcsg324-1`.
 
 ## Using the IP
@@ -148,6 +162,7 @@ checklist are in the [IP datasheet](docs/ip-datasheet.md).
 | RTL vectors | 4 self-checking testbenches | passing in Vivado xsim |
 | RTL random | cocotb + model scoreboard + coverage closure | in CI |
 | RTL properties | 19 SVA assertions, 23 covers | `make sim-sva` |
+| Formal | Mod 1 equivalence (all inputs); F1–F10 bounded proofs under any fault | `make equiv formal` (CI) |
 | Statistics | E1–E5, > 3 × 10⁵ faulty words, 9 × 10⁷ error patterns | [results](docs/results.md) |
 
 Details and open items: [docs/verification.md](docs/verification.md).

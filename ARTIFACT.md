@@ -3,7 +3,7 @@
 This file maps every claim in the paper and README to the command that reproduces
 it, with its expected output and run time. Model-side claims need Python 3.9+
 only (`make install`, or the Docker image). RTL claims need Icarus Verilog
-(open source) or Vivado xsim.
+(open source) or Vivado xsim. C11–C14 need the OSS CAD Suite (included in the Docker image).
 
 ## Setup (≈ 1 min)
 
@@ -27,6 +27,10 @@ make reproduce                            # C2–C8 in one go (~2 min on 2 cores
 | C8 | 19-way search corrects all parity errors for +24 XOR2 | `python3 experiments/run.py E5` | 0 % vs 100 % corrected; 165 vs 189 XOR2 | 5 s |
 | C9 | The cocotb bench, scoreboarded against the model, passes with full coverage closure | `make cocotb` | `PASS=3` per configuration | 2–5 min |
 | C10 | The SVA properties hold on all testbenches | `make sim-sva` (Vivado) | 4/4 passed, no assertion failures | 2 min |
+| C11 | Mod 1 is functionally identical to the paper's multipliers for **every** input (bank, cell array, whole decoder) | `make equiv` (Yosys) | 5 × `proven equivalent` | minutes |
+| C12 | Protocol, latency, flag and counter properties hold for any input and any injected fault; every verified output is a codeword | `make formal` (SymbiYosys) | 5 tasks PASS (bounded, depth 20 / 12) | minutes |
+| C13 | Same results on a second, independent simulator | `make sim-verilator` | 4/4 testbenches passed | 2 min |
+| C14 | Open-source synthesis cost of the four variants | `make synth-yosys` (+ `make sky130`) | `build/synth/yosys/summary.md` | 2 min |
 
 ## Consistency checks built into the artifact
 

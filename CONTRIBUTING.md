@@ -22,6 +22,7 @@ git switch -c feature/<topic>
 # ... change ...
 make lint-py test-all sim          # required
 make cocotb                        # required for RTL changes
+make lint sim-verilator equiv formal   # required for RTL changes (open-source flow, also in CI)
 make sim-sva                       # if Vivado is available
 ```
 

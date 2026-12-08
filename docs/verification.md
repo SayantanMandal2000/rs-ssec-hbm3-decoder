@@ -28,6 +28,9 @@ Every other layer is checked against it.
 | L4 Constrained-random RTL | `verif/cocotb/` | cocotb + Icarus/Verilator | cycle-level scoreboard vs model, functional coverage closure | written; runs in CI |
 | L5 Assertions | `verif/sva/` | xsim (`make sim-sva`) | 19 port-level properties on every test | written; run with Vivado |
 | L6 Statistical campaigns | `experiments/` | model | detection, recovery, SDC/DUE rates with 95 % CIs | done |
+| L7 Formal equivalence | `flow/equiv/` | Yosys SAT | Mod 1 equals the paper's multipliers for **all** inputs (bank, cell array, decoder) | in CI (open-source flow) |
+| L8 Bounded formal | `verif/formal/`, `flow/formal/` | SymbiYosys + Yices | protocol, latency, flags, counters and codeword property under any input and any fault, depth 20 | in CI (open-source flow) |
+| L3b Second simulator | `sim/run.sh -t verilator` | Verilator 5 | the 4 testbenches on an independent simulator | in CI (open-source flow) |
 
 ## Testbenches (L3)
 
@@ -76,11 +79,14 @@ make sim-xsim          # L3, Vivado xsim
 make sim-sva           # L3 + L5, Vivado xsim
 make cocotb            # L4
 make experiments plots # L6
+make equiv formal      # L7, L8
+make sim-verilator     # L3b
+make oss               # whole open-source flow (see flow/README.md)
 ```
 
 ## Open items
 
 * Run L4 and L5 for the first time. Neither cocotb nor a simulator was available where they were written, so make the cocotb CI job blocking after its first green run.
-* Formal proof of the SVA properties (for example SymbiYosys or JasperGold) is not set up.
+* The formal proofs are bounded (depth 20). Unbounded k-induction needs invariants that tie the harness to the FSM state.
 * Add RTL injection ports for the corrected-word and claim registers, so E3 can run at RTL level too.
 * Run synthesis (`make synth`) to replace the structural gate counts.

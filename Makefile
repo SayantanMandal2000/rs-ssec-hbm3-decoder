@@ -5,11 +5,12 @@ TOPS    := rs_ssec_decoder rs_ssec_decoder_ft
 RTL     := $(shell grep -v '^\s*//' rtl/rtl.f | grep -v '^+incdir')
 IMAGE   ?= rs-ssec-dev
 
-.PHONY: help install test test-all lint lint-py fmt gen sim sim-xsim sim-sva cocotb experiments experiments-quick \
-        plots results reproduce synth project figures docker clean
+.PHONY: help install test test-all lint lint-verible lint-py fmt gen sim sim-verilator sim-xsim sim-sva waves cocotb \
+        synth-yosys sky130 formal equiv oss openlane experiments experiments-quick plots results reproduce synth \
+        project figures docker clean
 
 help:              ## show this help
-	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
 
 # ------------------------------------------------------------------ Python model
 install:           ## install the model with all extras (test, experiments, cocotb, dev tools)
@@ -34,11 +35,20 @@ gen:               ## regenerate CSE banks and generated testbenches
 	$(PY) scripts/gen_ft_tb.py > verif/tb/tb_rs_ssec_decoder_ft.v
 	$(PY) scripts/gen_vectors.py --n 29 --k 27 > verif/tb/tb_rs_ssec_decoder_29_27.v
 
-lint:              ## Verilator lint of both top levels
-	@for t in $(TOPS); do echo "== $$t"; verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSEDPARAM -Irtl --top-module $$t $(RTL) || exit 1; done
+lint:              ## Verilator -Wall lint, both tops, 5 configurations (LINT_STRICT=0: warnings only)
+	flow/lint/run_verilator_lint.sh
 
-sim:               ## directed/vector regression, Icarus Verilog
+lint-verible:      ## Verible style lint of hand-written RTL / SVA / formal code
+	flow/lint/run_verible.sh
+
+sim:               ## vector regression, Icarus Verilog
 	sim/run.sh -t iverilog
+
+sim-verilator:     ## vector regression, Verilator (--binary --timing)
+	sim/run.sh -t verilator
+
+waves:             ## FST waveform of one testbench (TB=..., SIM=iverilog|verilator) -> build/sim/<sim>/<tb>.fst
+	sim/run.sh --waves -t $(or $(SIM),verilator) $(or $(TB),tb_rs_ssec_decoder_ft)
 
 sim-xsim:          ## same regression, Vivado xsim
 	sim/run.sh -t xsim
@@ -49,6 +59,24 @@ sim-sva:           ## xsim regression with the SVA checkers bound
 cocotb:            ## constrained-random cocotb bench vs the model (proposed + reference configs)
 	$(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus)
 	$(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus) USE_CSE=0 ENABLE_CHECK=0 WORDS=1000
+
+synth-yosys:       ## open-source synthesis of the four variants (Yosys + ABC) -> build/synth/yosys/summary.md
+	flow/synth/run_yosys.sh
+
+sky130:            ## map to SkyWater 130 nm cells + OpenSTA timing if installed (PERIOD_NS=5)
+	flow/sky130/run_sky130.sh
+
+formal:            ## SymbiYosys: bounded proofs of protocol/flag/latency/counter properties + covers
+	flow/formal/run_sby.sh $(TASKS)
+
+equiv:             ## Yosys SAT proof that Mod 1 (CSE) is equivalent to the paper's multipliers
+	flow/equiv/run_equiv.sh
+
+oss:               ## whole open-source flow: lint, sims (Icarus + Verilator), synth, equiv, formal
+	$(MAKE) lint sim sim-verilator synth-yosys equiv formal
+
+openlane:          ## EXPERIMENTAL RTL-to-GDS on sky130 with OpenLane 2 (Docker, ~10 GB)
+	flow/openlane/run_openlane.sh
 
 synth:             ## Vivado OOC synthesis of all four variants (PART=...)
 	vivado -mode batch -nojournal -nolog -source syn/vivado/synth_compare.tcl -tclargs $(PART)
@@ -76,10 +104,10 @@ figures:           ## rebuild architecture figures from TikZ (needs TeX Live)
 	docs/figures/src/build.sh
 
 # ------------------------------------------------------------------ environment
-docker:            ## build the toolchain image (Icarus, Verilator, Python, cocotb)
+docker:            ## build the toolchain image (OSS CAD Suite: Yosys, SBY, Verilator, Icarus, solvers; Verible; Python)
 	docker build -t $(IMAGE) .
 
 clean:             ## remove build outputs
-	rm -rf build .pytest_cache syn/vivado/reports .Xil *.jou *.log experiments/results/*_quick
+	rm -rf build .pytest_cache syn/vivado/reports .Xil *.jou *.log experiments/results/*_quick flow/openlane/runs
 	rm -rf verif/cocotb/sim_build verif/cocotb/results.xml
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
