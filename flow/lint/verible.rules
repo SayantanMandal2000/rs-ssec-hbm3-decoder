@@ -1,0 +1,7 @@
+# Verible lint rules (https://chipsalliance.github.io/verible/lint.html)
+# Generated netlists are excluded by the runner.
++line-length=length:130
+-explicit-parameter-storage-type
+-parameter-name-style
+-unpacked-dimensions-range-ordering
+-no-trailing-spaces
