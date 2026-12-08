@@ -84,12 +84,3 @@ jobs:
         with:
           name: cocotb-results
           path: verif/cocotb/results.xml
-
-  hdl-lint:
-    name: Verilator lint
-    runs-on: ubuntu-latest
-    continue-on-error: true   # advisory
-    steps:
-      - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y verilator
-      - run: make lint

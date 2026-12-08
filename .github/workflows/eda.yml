@@ -1,0 +1,142 @@
+name: Open-source EDA
+
+# Lint, simulation, synthesis, formal and equivalence with the OSS CAD Suite
+# (Yosys, SymbiYosys, Yices, Verilator, Icarus) and Verible.
+#
+# The jobs are advisory until the repository variable EDA_BLOCKING is set to
+# "true" (Settings -> Secrets and variables -> Actions -> Variables). Flip it
+# after the first fully green run.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 20 * * 0"     # weekly, Sunday 02:00 IST: catches tool-version drift
+
+concurrency:
+  group: eda-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_COLOR: "1"
+
+jobs:
+  lint:
+    name: Verilator lint
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: verilator --version
+      - run: flow/lint/run_verilator_lint.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: lint-verilator, path: build/lint/ }
+
+  verible:
+    name: Verible lint
+    runs-on: ubuntu-latest
+    continue-on-error: true          # style only, never blocking
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Verible (latest release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          url=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/chipsalliance/verible/releases/latest \
+                | python3 -c "import json,sys; print(next(a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('linux-static-x86_64.tar.gz')))")
+          curl -fsSL "$url" | tar xz -C /opt
+          dirname "$(ls /opt/verible-*/bin/verible-verilog-lint)" >> "$GITHUB_PATH"
+      - run: flow/lint/run_verible.sh
+
+  sim:
+    name: Simulation (${{ matrix.simulator }})
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        simulator: [iverilog, verilator]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: sim/run.sh -t ${{ matrix.simulator }}
+      - name: Waveform of the fault-injection test
+        if: always()
+        run: sim/run.sh --waves -t ${{ matrix.simulator }} tb_rs_ssec_decoder_ft || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-${{ matrix.simulator }}
+          path: |
+            build/sim/${{ matrix.simulator }}/*.log
+            build/sim/${{ matrix.simulator }}/*.fst
+
+  synth:
+    name: Yosys synthesis (generic + sky130)
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Generic gates
+        run: flow/synth/run_yosys.sh
+      - name: SkyWater 130 nm cells (area; timing needs OpenSTA)
+        run: flow/sky130/run_sky130.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synth-yosys
+          path: |
+            build/synth/yosys/summary.*
+            build/synth/yosys/*/stat*.txt
+            build/synth/yosys/*/ltp.txt
+            build/synth/yosys/*/yosys.log
+
+  equiv:
+    name: Formal equivalence of Mod 1
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: flow/equiv/run_equiv.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: equiv, path: build/equiv/ }
+
+  formal:
+    name: Formal (${{ matrix.task }})
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [protocol, protocol_ref, protocol_19, data, cover]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: flow/formal/run_sby.sh ${{ matrix.task }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: formal-${{ matrix.task }}
+          path: |
+            build/formal/*.log
+            build/formal/rs_ssec_ft_${{ matrix.task }}/logfile.txt
+            build/formal/rs_ssec_ft_${{ matrix.task }}/engine_*/*.vcd
