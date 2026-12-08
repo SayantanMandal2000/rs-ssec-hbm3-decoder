@@ -24,5 +24,9 @@ __pycache__/
 verif/cocotb/sim_build/
 verif/cocotb/results.xml
 verif/cocotb/__pycache__/
+# open-source flow
+flow/openlane/runs/
+*.fst
+*.vcd
 # experiment smoke runs
 experiments/results/*_quick/
