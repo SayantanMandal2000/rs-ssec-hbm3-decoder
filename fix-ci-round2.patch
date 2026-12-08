@@ -1,0 +1,130 @@
+diff --git a/flow/lint/verible.rules b/flow/lint/verible.rules
+index 546648e..6592fa9 100644
+--- a/flow/lint/verible.rules
++++ b/flow/lint/verible.rules
+@@ -5,3 +5,5 @@
+ -parameter-name-style
+ -unpacked-dimensions-range-ordering
+ -no-trailing-spaces
++# RTL is Verilog-2005 by design (Vivado, Icarus, Yosys); always_comb is SystemVerilog
++-always-comb
+diff --git a/flow/sky130/fetch_liberty.sh b/flow/sky130/fetch_liberty.sh
+index ade4f2a..1a47f48 100755
+--- a/flow/sky130/fetch_liberty.sh
++++ b/flow/sky130/fetch_liberty.sh
+@@ -3,7 +3,10 @@
+ # (typical corner, 25 C, 1.80 V) and print its path.
+ #   1. $LIBERTY if already set
+ #   2. $PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lib/  (open_pdks / volare install)
+-#   3. download from the public google/skywater-pdk-libs-sky130_fd_sc_hd repository
++#   3. best effort: the copy shipped with OpenROAD-flow-scripts (platforms/sky130hd)
++# Note: the upstream google/skywater-pdk-libs-* repositories hold only .lib.json sources;
++# a plain .lib exists after building the PDK with open_pdks / volare.
++# Exit 2 (no error message on stdout) when no Liberty file can be found.
+ source "$(dirname "$0")/../common.sh"
+ name=sky130_fd_sc_hd__tt_025C_1v80.lib
+ if [ -n "${LIBERTY:-}" ] && [ -f "$LIBERTY" ]; then echo "$LIBERTY"; exit 0; fi
+@@ -12,7 +15,11 @@ for d in "${PDK_ROOT:-}/sky130A/libs.ref/sky130_fd_sc_hd/lib" "$HOME/.volare/sky
+ done
+ dst="$BUILD/pdk/$name"; mkdir -p "$(dirname "$dst")"
+ if [ ! -s "$dst" ]; then
+-  url="https://raw.githubusercontent.com/google/skywater-pdk-libs-sky130_fd_sc_hd/main/timing/$name"
+-  curl -fsSL --retry 3 -o "$dst" "$url" || { c_fail "could not download $url; set PDK_ROOT or LIBERTY" >&2; exit 1; }
++  url="https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD-flow-scripts/master/flow/platforms/sky130hd/lib/$name"
++  if ! curl -fsSL --retry 2 -o "$dst" "$url" 2>/dev/null || ! grep -q "library *(" "$dst" 2>/dev/null; then
++    rm -f "$dst"
++    echo "no sky130 Liberty found: set LIBERTY=<file.lib> or PDK_ROOT=<open_pdks/volare root>" >&2
++    exit 2
++  fi
+ fi
+ echo "$dst"
+diff --git a/flow/sky130/run_sky130.sh b/flow/sky130/run_sky130.sh
+index 929cc87..209ee8d 100755
+--- a/flow/sky130/run_sky130.sh
++++ b/flow/sky130/run_sky130.sh
+@@ -5,7 +5,12 @@
+ #   PERIOD_NS=4 PDK_ROOT=~/.volare flow/sky130/run_sky130.sh
+ source "$(dirname "$0")/../common.sh"
+ need yosys python3
+-LIBERTY="$("$ROOT/flow/sky130/fetch_liberty.sh")"; export LIBERTY
++if ! LIBERTY="$("$ROOT/flow/sky130/fetch_liberty.sh")"; then
++  c_info "SKIPPED: no sky130 Liberty file (set LIBERTY or PDK_ROOT). Generic-gate synthesis is unaffected."
++  echo "### sky130 mapping skipped: no Liberty file (set \`LIBERTY\` or \`PDK_ROOT\`)" | summary
++  exit 0
++fi
++export LIBERTY
+ PERIOD_NS="${PERIOD_NS:-5}"; export PERIOD_NS
+ c_info "liberty: $LIBERTY"
+ CLOCK_PS=$(python3 -c "print(int($PERIOD_NS*1000))") "$ROOT/flow/synth/run_yosys.sh" || exit 1
+diff --git a/scripts/gen_ft_tb.py b/scripts/gen_ft_tb.py
+index 8e4095a..a9aa5fe 100644
+--- a/scripts/gen_ft_tb.py
++++ b/scripts/gen_ft_tb.py
+@@ -185,7 +185,7 @@ for p in ("d", "r"):
+     w(f"    wire [NPOS-1:0] {p}_L;")
+     w(f"    wire [4:0]      {p}_pos;")
+     w(f"    wire [31:0]     {p}_cwords, {p}_cfaults, {p}_crec;")
+-for p, inst, cse, chk in (("d", "dut", 1, 1), ("r", "ref", 0, 0)):
++for p, inst, cse, chk in (("d", "u_dut", 1, 1), ("r", "u_ref", 0, 0)):  # "ref" is an SV keyword
+     w("")
+     w(f"    rs_ssec_decoder_ft #(.N(N), .K(K), .NPOS(NPOS), .USE_CSE({cse}), .ENABLE_CHECK({chk})) {inst} (")
+     w("        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(" + p + "_ready), .in_cw(in_cw),")
+diff --git a/verif/formal/rs_ssec_ft_formal.sv b/verif/formal/rs_ssec_ft_formal.sv
+index 412b3b2..ef91f36 100644
+--- a/verif/formal/rs_ssec_ft_formal.sv
++++ b/verif/formal/rs_ssec_ft_formal.sv
+@@ -49,13 +49,15 @@ module rs_ssec_ft_formal #(
+     // ---------------------------------------------------------------- reset at time 0
+     reg f_init = 1'b1;
+     reg f_past_valid = 1'b0;
++    reg f_rst_n_q = 1'b0;                 // rst_n one cycle ago ($past is only legal in clocked blocks)
+     always @(posedge clk) begin
+         f_init       <= 1'b0;
+         f_past_valid <= 1'b1;
++        f_rst_n_q    <= rst_n;
+     end
+     always @(*) if (f_init) assume (!rst_n);
+ 
+-    wire f_live = f_past_valid && rst_n && $past(rst_n);   // out of reset for >= 1 cycle
++    wire f_live = f_past_valid && rst_n && f_rst_n_q;      // out of reset for >= 1 cycle
+     wire accept = in_valid && in_ready;
+ 
+     // ---------------------------------------------------------------- latency tracker
+diff --git a/verif/sva/rs_ssec_decoder_ft_sva.sv b/verif/sva/rs_ssec_decoder_ft_sva.sv
+index 16b5c66..793bf93 100644
+--- a/verif/sva/rs_ssec_decoder_ft_sva.sv
++++ b/verif/sva/rs_ssec_decoder_ft_sva.sv
+@@ -65,8 +65,9 @@ module rs_ssec_decoder_ft_sva #(
+     a_cnt_faults:     assert property (##1 (cnt_faults == $past(cnt_faults) + ((out_valid && fault_detected) ? 32'd1 : 32'd0)));
+     a_cnt_recovered:  assert property (##1 (cnt_recovered == $past(cnt_recovered) + ((out_valid && recovered) ? 32'd1 : 32'd0)));
+     // P11
+-    a_known:          assert property (out_valid |-> !$isunknown({out_data, out_cw, out_L, out_pos, no_error, corrected,
+-                                                                  uncorrectable, fault_detected, recovered, recovery_fail, verified}));
++    a_known:          assert property (out_valid |-> !$isunknown({out_data, out_cw, out_L, out_pos,
++                                                                  no_error, corrected, uncorrectable, fault_detected,
++                                                                  recovered, recovery_fail, verified}));
+ 
+     generate
+         if (ENABLE_CHECK != 0) begin : g_check
+diff --git a/verif/tb/tb_rs_ssec_decoder_ft.v b/verif/tb/tb_rs_ssec_decoder_ft.v
+index fedef9d..80803b9 100644
+--- a/verif/tb/tb_rs_ssec_decoder_ft.v
++++ b/verif/tb/tb_rs_ssec_decoder_ft.v
+@@ -33,7 +33,7 @@ module tb_rs_ssec_decoder_ft;
+     wire [4:0]      r_pos;
+     wire [31:0]     r_cwords, r_cfaults, r_crec;
+ 
+-    rs_ssec_decoder_ft #(.N(N), .K(K), .NPOS(NPOS), .USE_CSE(1), .ENABLE_CHECK(1)) dut (
++    rs_ssec_decoder_ft #(.N(N), .K(K), .NPOS(NPOS), .USE_CSE(1), .ENABLE_CHECK(1)) u_dut (
+         .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(d_ready), .in_cw(in_cw),
+         .inj_en(inj_en), .inj_persistent(inj_persistent), .inj_mask(inj_mask),
+         .out_valid(d_valid), .out_data(d_data), .out_cw(d_cw), .out_L(d_L), .out_pos(d_pos),
+@@ -41,7 +41,7 @@ module tb_rs_ssec_decoder_ft;
+         .recovered(d_rec), .recovery_fail(d_rf), .verified(d_ver),
+         .cnt_words(d_cwords), .cnt_faults(d_cfaults), .cnt_recovered(d_crec));
+ 
+-    rs_ssec_decoder_ft #(.N(N), .K(K), .NPOS(NPOS), .USE_CSE(0), .ENABLE_CHECK(0)) ref (
++    rs_ssec_decoder_ft #(.N(N), .K(K), .NPOS(NPOS), .USE_CSE(0), .ENABLE_CHECK(0)) u_ref (
+         .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(r_ready), .in_cw(in_cw),
+         .inj_en(inj_en), .inj_persistent(inj_persistent), .inj_mask(inj_mask),
+         .out_valid(r_valid), .out_data(r_data), .out_cw(r_cw), .out_L(r_L), .out_pos(r_pos),

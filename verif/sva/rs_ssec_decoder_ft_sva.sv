@@ -65,8 +65,9 @@ module rs_ssec_decoder_ft_sva #(
     a_cnt_faults:     assert property (##1 (cnt_faults == $past(cnt_faults) + ((out_valid && fault_detected) ? 32'd1 : 32'd0)));
     a_cnt_recovered:  assert property (##1 (cnt_recovered == $past(cnt_recovered) + ((out_valid && recovered) ? 32'd1 : 32'd0)));
     // P11
-    a_known:          assert property (out_valid |-> !$isunknown({out_data, out_cw, out_L, out_pos, no_error, corrected,
-                                                                  uncorrectable, fault_detected, recovered, recovery_fail, verified}));
+    a_known:          assert property (out_valid |-> !$isunknown({out_data, out_cw, out_L, out_pos,
+                                                                  no_error, corrected, uncorrectable, fault_detected,
+                                                                  recovered, recovery_fail, verified}));
 
     generate
         if (ENABLE_CHECK != 0) begin : g_check

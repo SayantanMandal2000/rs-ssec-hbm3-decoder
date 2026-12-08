@@ -116,7 +116,7 @@ module rs_ssec_decoder_ft #(
     always @* begin
         pos_w = 5'd31;
         for (k = 0; k < NPOS; k = k + 1)
-            if (L_r[k]) pos_w = k;
+            if (L_r[k]) pos_w = k[4:0];
     end
 
     // ---------------------------------------------------------------- FSM

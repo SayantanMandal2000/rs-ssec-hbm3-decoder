@@ -49,13 +49,15 @@ module rs_ssec_ft_formal #(
     // ---------------------------------------------------------------- reset at time 0
     reg f_init = 1'b1;
     reg f_past_valid = 1'b0;
+    reg f_rst_n_q = 1'b0;                 // rst_n one cycle ago ($past is only legal in clocked blocks)
     always @(posedge clk) begin
         f_init       <= 1'b0;
         f_past_valid <= 1'b1;
+        f_rst_n_q    <= rst_n;
     end
     always @(*) if (f_init) assume (!rst_n);
 
-    wire f_live = f_past_valid && rst_n && $past(rst_n);   // out of reset for >= 1 cycle
+    wire f_live = f_past_valid && rst_n && f_rst_n_q;      // out of reset for >= 1 cycle
     wire accept = in_valid && in_ready;
 
     // ---------------------------------------------------------------- latency tracker

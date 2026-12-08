@@ -5,7 +5,12 @@
 #   PERIOD_NS=4 PDK_ROOT=~/.volare flow/sky130/run_sky130.sh
 source "$(dirname "$0")/../common.sh"
 need yosys python3
-LIBERTY="$("$ROOT/flow/sky130/fetch_liberty.sh")"; export LIBERTY
+if ! LIBERTY="$("$ROOT/flow/sky130/fetch_liberty.sh")"; then
+  c_info "SKIPPED: no sky130 Liberty file (set LIBERTY or PDK_ROOT). Generic-gate synthesis is unaffected."
+  echo "### sky130 mapping skipped: no Liberty file (set \`LIBERTY\` or \`PDK_ROOT\`)" | summary
+  exit 0
+fi
+export LIBERTY
 PERIOD_NS="${PERIOD_NS:-5}"; export PERIOD_NS
 c_info "liberty: $LIBERTY"
 CLOCK_PS=$(python3 -c "print(int($PERIOD_NS*1000))") "$ROOT/flow/synth/run_yosys.sh" || exit 1

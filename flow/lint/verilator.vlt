@@ -1,8 +1,10 @@
 `verilator_config
 // Waivers for Verilator -Wall lint. Keep every waiver specific (file + rule) and explained.
 
-// Generated CSE banks: long flat netlists, one wire per shared term
+// Generated CSE banks: long flat netlists, one wire per shared term. BANK_POLY records
+// the field polynomial the bank was generated for (documentation, intentionally unused).
 lint_off -rule DECLFILENAME -file "*gf16_cmul_bank_cse_p*.v"
+lint_off -rule UNUSEDPARAM  -file "*gf16_cmul_bank_cse_p*.v"
 
 // gf16_func.vh is included inside several modules; each copy declares the same
 // constant functions and GF_POLY, some of which a given module does not call
