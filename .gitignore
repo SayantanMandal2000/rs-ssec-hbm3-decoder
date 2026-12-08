@@ -22,7 +22,7 @@ __pycache__/
 .venv/
 # cocotb
 verif/cocotb/sim_build/
-verif/cocotb/results.xml
+verif/cocotb/results*.xml
 verif/cocotb/__pycache__/
 # open-source flow
 flow/openlane/runs/

@@ -185,7 +185,7 @@ for p in ("d", "r"):
     w(f"    wire [NPOS-1:0] {p}_L;")
     w(f"    wire [4:0]      {p}_pos;")
     w(f"    wire [31:0]     {p}_cwords, {p}_cfaults, {p}_crec;")
-for p, inst, cse, chk in (("d", "dut", 1, 1), ("r", "ref", 0, 0)):
+for p, inst, cse, chk in (("d", "u_dut", 1, 1), ("r", "u_ref", 0, 0)):  # "ref" is an SV keyword
     w("")
     w(f"    rs_ssec_decoder_ft #(.N(N), .K(K), .NPOS(NPOS), .USE_CSE({cse}), .ENABLE_CHECK({chk})) {inst} (")
     w("        .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(" + p + "_ready), .in_cw(in_cw),")

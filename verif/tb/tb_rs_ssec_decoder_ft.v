@@ -33,7 +33,7 @@ module tb_rs_ssec_decoder_ft;
     wire [4:0]      r_pos;
     wire [31:0]     r_cwords, r_cfaults, r_crec;
 
-    rs_ssec_decoder_ft #(.N(N), .K(K), .NPOS(NPOS), .USE_CSE(1), .ENABLE_CHECK(1)) dut (
+    rs_ssec_decoder_ft #(.N(N), .K(K), .NPOS(NPOS), .USE_CSE(1), .ENABLE_CHECK(1)) u_dut (
         .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(d_ready), .in_cw(in_cw),
         .inj_en(inj_en), .inj_persistent(inj_persistent), .inj_mask(inj_mask),
         .out_valid(d_valid), .out_data(d_data), .out_cw(d_cw), .out_L(d_L), .out_pos(d_pos),
@@ -41,7 +41,7 @@ module tb_rs_ssec_decoder_ft;
         .recovered(d_rec), .recovery_fail(d_rf), .verified(d_ver),
         .cnt_words(d_cwords), .cnt_faults(d_cfaults), .cnt_recovered(d_crec));
 
-    rs_ssec_decoder_ft #(.N(N), .K(K), .NPOS(NPOS), .USE_CSE(0), .ENABLE_CHECK(0)) ref (
+    rs_ssec_decoder_ft #(.N(N), .K(K), .NPOS(NPOS), .USE_CSE(0), .ENABLE_CHECK(0)) u_ref (
         .clk(clk), .rst_n(rst_n), .in_valid(in_valid), .in_ready(r_ready), .in_cw(in_cw),
         .inj_en(inj_en), .inj_persistent(inj_persistent), .inj_mask(inj_mask),
         .out_valid(r_valid), .out_data(r_data), .out_cw(r_cw), .out_L(r_L), .out_pos(r_pos),

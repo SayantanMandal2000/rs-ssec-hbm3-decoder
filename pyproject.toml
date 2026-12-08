@@ -7,7 +7,7 @@ name = "rs-ssec"
 version = "1.1.0"
 description = "Bit-accurate reference model of a self-checking RS(19,17) SSEC decoder for HBM3"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 keywords = ["reed-solomon", "hbm3", "ecc", "fault-tolerance", "rtl", "verilog"]
 classifiers = [
@@ -37,7 +37,7 @@ addopts = "-ra"
 
 [tool.ruff]
 line-length = 130
-target-version = "py39"
+target-version = "py310"
 extend-exclude = ["scripts/gen_cse_bank.py", "scripts/gen_ft_tb.py", "scripts/gen_vectors.py"]
 
 [tool.ruff.lint]

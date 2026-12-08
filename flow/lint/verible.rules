@@ -5,3 +5,5 @@
 -parameter-name-style
 -unpacked-dimensions-range-ordering
 -no-trailing-spaces
+# RTL is Verilog-2005 by design (Vivado, Icarus, Yosys); always_comb is SystemVerilog
+-always-comb

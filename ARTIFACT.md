@@ -1,7 +1,7 @@
 # Artifact evaluation guide
 
 This file maps every claim in the paper and README to the command that reproduces
-it, with its expected output and run time. Model-side claims need Python 3.9+
+it, with its expected output and run time. Model-side claims need Python 3.10+
 only (`make install`, or the Docker image). RTL claims need Icarus Verilog
 (open source) or Vivado xsim. C11–C14 need the OSS CAD Suite (included in the Docker image).
 

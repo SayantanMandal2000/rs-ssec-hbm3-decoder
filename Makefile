@@ -109,5 +109,5 @@ docker:            ## build the toolchain image (OSS CAD Suite: Yosys, SBY, Veri
 
 clean:             ## remove build outputs
 	rm -rf build .pytest_cache syn/vivado/reports .Xil *.jou *.log experiments/results/*_quick flow/openlane/runs
-	rm -rf verif/cocotb/sim_build verif/cocotb/results.xml
+	rm -rf verif/cocotb/sim_build verif/cocotb/results*.xml
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +

@@ -1,0 +1,142 @@
+diff --git a/flow/lint/verilator.vlt b/flow/lint/verilator.vlt
+index b76d790..6340c66 100644
+--- a/flow/lint/verilator.vlt
++++ b/flow/lint/verilator.vlt
+@@ -1,8 +1,10 @@
+ `verilator_config
+ // Waivers for Verilator -Wall lint. Keep every waiver specific (file + rule) and explained.
+ 
+-// Generated CSE banks: long flat netlists, one wire per shared term
++// Generated CSE banks: long flat netlists, one wire per shared term. BANK_POLY records
++// the field polynomial the bank was generated for (documentation, intentionally unused).
+ lint_off -rule DECLFILENAME -file "*gf16_cmul_bank_cse_p*.v"
++lint_off -rule UNUSEDPARAM  -file "*gf16_cmul_bank_cse_p*.v"
+ 
+ // gf16_func.vh is included inside several modules; each copy declares the same
+ // constant functions and GF_POLY, some of which a given module does not call
+diff --git a/rtl/gf16_func.vh b/rtl/gf16_func.vh
+index 8eb4944..986cdf9 100644
+--- a/rtl/gf16_func.vh
++++ b/rtl/gf16_func.vh
+@@ -23,70 +23,72 @@ localparam [16:0] GF_POLY = 17'h1100B;
+ `endif
+ 
+ // a * alpha
++// (function locals are prefixed f_ so they never hide a port or signal of the
++//  module that includes this file - Verilator VARHIDDEN)
+ function [15:0] gf_xtime;
+-    input [15:0] a;
++    input [15:0] f_a;
+     begin
+-        gf_xtime = {a[14:0], 1'b0} ^ (a[15] ? GF_POLY[15:0] : 16'h0000);
++        gf_xtime = {f_a[14:0], 1'b0} ^ (f_a[15] ? GF_POLY[15:0] : 16'h0000);
+     end
+ endfunction
+ 
+ // general a * b (only called on constants)
+ function [15:0] gf_mul;
+-    input [15:0] a;
+-    input [15:0] b;
+-    integer k;
+-    reg [15:0] acc, t;
++    input [15:0] f_a;
++    input [15:0] f_b;
++    integer f_k;
++    reg [15:0] f_acc, f_t;
+     begin
+-        acc = 16'h0000;
+-        t   = a;
+-        for (k = 0; k < 16; k = k + 1) begin
+-            if (b[k]) acc = acc ^ t;
+-            t = gf_xtime(t);
++        f_acc = 16'h0000;
++        f_t   = f_a;
++        for (f_k = 0; f_k < 16; f_k = f_k + 1) begin
++            if (f_b[f_k]) f_acc = f_acc ^ f_t;
++            f_t = gf_xtime(f_t);
+         end
+-        gf_mul = acc;
++        gf_mul = f_acc;
+     end
+ endfunction
+ 
+ // alpha^e, e in 0..65535 (square-and-multiply)
+ function [15:0] gf_alpha_pow;
+-    input [31:0] e;
+-    integer k;
+-    reg [15:0] r, b;
+-    reg [31:0] ee;
++    input [31:0] f_e;
++    integer f_k;
++    reg [15:0] f_r, f_b;
++    reg [31:0] f_ee;
+     begin
+-        ee = e % 65535;
+-        r  = 16'h0001;
+-        b  = 16'h0002;
+-        for (k = 0; k < 16; k = k + 1) begin
+-            if (ee[k]) r = gf_mul(r, b);
+-            b = gf_mul(b, b);
++        f_ee = f_e % 65535;
++        f_r  = 16'h0001;
++        f_b  = 16'h0002;
++        for (f_k = 0; f_k < 16; f_k = f_k + 1) begin
++            if (f_ee[f_k]) f_r = gf_mul(f_r, f_b);
++            f_b = gf_mul(f_b, f_b);
+         end
+-        gf_alpha_pow = r;
++        gf_alpha_pow = f_r;
+     end
+ endfunction
+ 
+ // alpha^-i
+ function [15:0] gf_alpha_inv_pow;
+-    input [31:0] i;
++    input [31:0] f_i;
+     begin
+-        gf_alpha_inv_pow = gf_alpha_pow(65535 - (i % 65535));
++        gf_alpha_inv_pow = gf_alpha_pow(65535 - (f_i % 65535));
+     end
+ endfunction
+ 
+ // a^-1 = a^(2^16 - 2)
+ function [15:0] gf_inv;
+-    input [15:0] a;
+-    integer k;
+-    reg [15:0] r, b;
+-    reg [15:0] e;
++    input [15:0] f_a;
++    integer f_k;
++    reg [15:0] f_r, f_b;
++    reg [15:0] f_e;
+     begin
+-        e = 16'hFFFE;
+-        r = 16'h0001;
+-        b = a;
+-        for (k = 0; k < 16; k = k + 1) begin
+-            if (e[k]) r = gf_mul(r, b);
+-            b = gf_mul(b, b);
++        f_e = 16'hFFFE;
++        f_r = 16'h0001;
++        f_b = f_a;
++        for (f_k = 0; f_k < 16; f_k = f_k + 1) begin
++            if (f_e[f_k]) f_r = gf_mul(f_r, f_b);
++            f_b = gf_mul(f_b, f_b);
+         end
+-        gf_inv = r;
++        gf_inv = f_r;
+     end
+ endfunction
+diff --git a/rtl/rs_ssec_decoder_ft.v b/rtl/rs_ssec_decoder_ft.v
+index f7e0ea6..572aa78 100644
+--- a/rtl/rs_ssec_decoder_ft.v
++++ b/rtl/rs_ssec_decoder_ft.v
+@@ -116,7 +116,7 @@ module rs_ssec_decoder_ft #(
+     always @* begin
+         pos_w = 5'd31;
+         for (k = 0; k < NPOS; k = k + 1)
+-            if (L_r[k]) pos_w = k;
++            if (L_r[k]) pos_w = k[4:0];
+     end
+ 
+     // ---------------------------------------------------------------- FSM

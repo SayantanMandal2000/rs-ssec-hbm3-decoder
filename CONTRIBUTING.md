@@ -75,7 +75,7 @@ commits are never misattributed. Check before the first commit:
 gh api -X PUT repos/<sayantan-github-username>/rs-ssec-hbm3-decoder/branches/main/protection --input - <<'JSON'
 {
   "required_status_checks": {"strict": true, "contexts": [
-    "Model, theorems, generated files (3.9)", "Model, theorems, generated files (3.12)",
+    "Model, theorems, generated files (3.10)", "Model, theorems, generated files (3.12)",
     "Ruff", "RTL regression (Icarus Verilog)", "Experiments (smoke)"]},
   "enforce_admins": true,
   "required_pull_request_reviews": {"required_approving_review_count": 1,
