@@ -1,0 +1,5 @@
+# name          top                 parameters (same four runs as syn/vivado/synth_compare.tcl)
+A_paper         rs_ssec_decoder     USE_CSE=0
+A_mod1          rs_ssec_decoder     USE_CSE=1
+FT_original     rs_ssec_decoder_ft  USE_CSE=0 ENABLE_CHECK=0
+FT_proposed     rs_ssec_decoder_ft  USE_CSE=1 ENABLE_CHECK=1
