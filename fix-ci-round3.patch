@@ -1,0 +1,237 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 124f64a..bef9824 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -13,10 +13,11 @@ concurrency:
+ jobs:
+   model:
+     name: Model, theorems, generated files
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     strategy:
++      fail-fast: false   # one Python version failing must not cancel the other
+       matrix:
+-        python: ["3.9", "3.12"]
++        python: ["3.10", "3.12"]
+     steps:
+       - uses: actions/checkout@v4
+       - uses: actions/setup-python@v5
+@@ -31,7 +32,7 @@ jobs:
+ 
+   python-lint:
+     name: Ruff
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     steps:
+       - uses: actions/checkout@v4
+       - uses: astral-sh/ruff-action@v1
+@@ -41,7 +42,7 @@ jobs:
+ 
+   experiments:
+     name: Experiments (smoke)
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     steps:
+       - uses: actions/checkout@v4
+       - uses: actions/setup-python@v5
+@@ -56,7 +57,7 @@ jobs:
+ 
+   rtl-sim:
+     name: RTL regression (Icarus Verilog)
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     steps:
+       - uses: actions/checkout@v4
+       - run: sudo apt-get update && sudo apt-get install -y iverilog
+@@ -69,7 +70,7 @@ jobs:
+ 
+   cocotb:
+     name: cocotb constrained-random vs model
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     continue-on-error: true   # make blocking after the first green run
+     steps:
+       - uses: actions/checkout@v4
+@@ -83,4 +84,4 @@ jobs:
+         uses: actions/upload-artifact@v4
+         with:
+           name: cocotb-results
+-          path: verif/cocotb/results.xml
++          path: verif/cocotb/results*.xml
+diff --git a/.github/workflows/eda.yml b/.github/workflows/eda.yml
+index 198b9cd..e1447c9 100644
+--- a/.github/workflows/eda.yml
++++ b/.github/workflows/eda.yml
+@@ -25,7 +25,7 @@ env:
+ jobs:
+   lint:
+     name: Verilator lint
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+     steps:
+       - uses: actions/checkout@v4
+@@ -40,7 +40,7 @@ jobs:
+ 
+   verible:
+     name: Verible lint
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     continue-on-error: true          # style only, never blocking
+     steps:
+       - uses: actions/checkout@v4
+@@ -56,7 +56,7 @@ jobs:
+ 
+   sim:
+     name: Simulation (${{ matrix.simulator }})
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+     strategy:
+       fail-fast: false
+@@ -81,7 +81,7 @@ jobs:
+ 
+   synth:
+     name: Yosys synthesis (generic + sky130)
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+     steps:
+       - uses: actions/checkout@v4
+@@ -104,7 +104,7 @@ jobs:
+ 
+   equiv:
+     name: Formal equivalence of Mod 1
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+     timeout-minutes: 60
+     steps:
+@@ -119,7 +119,7 @@ jobs:
+ 
+   formal:
+     name: Formal (${{ matrix.task }})
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+     timeout-minutes: 60
+     strategy:
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index 298ffea..be7bd3d 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -9,7 +9,7 @@ permissions:
+ 
+ jobs:
+   release:
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     steps:
+       - uses: actions/checkout@v4
+       - uses: actions/setup-python@v5
+diff --git a/.github/workflows/rtl2gds.yml b/.github/workflows/rtl2gds.yml
+index 5b8d58e..dbad71b 100644
+--- a/.github/workflows/rtl2gds.yml
++++ b/.github/workflows/rtl2gds.yml
+@@ -10,7 +10,7 @@ on:
+ 
+ jobs:
+   openlane:
+-    runs-on: ubuntu-latest
++    runs-on: ubuntu-24.04
+     timeout-minutes: 240
+     steps:
+       - uses: actions/checkout@v4
+diff --git a/.gitignore b/.gitignore
+index 0794739..8be88bd 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -22,7 +22,7 @@ __pycache__/
+ .venv/
+ # cocotb
+ verif/cocotb/sim_build/
+-verif/cocotb/results.xml
++verif/cocotb/results*.xml
+ verif/cocotb/__pycache__/
+ # open-source flow
+ flow/openlane/runs/
+diff --git a/ARTIFACT.md b/ARTIFACT.md
+index a90ce7e..f1af79a 100644
+--- a/ARTIFACT.md
++++ b/ARTIFACT.md
+@@ -1,7 +1,7 @@
+ # Artifact evaluation guide
+ 
+ This file maps every claim in the paper and README to the command that reproduces
+-it, with its expected output and run time. Model-side claims need Python 3.9+
++it, with its expected output and run time. Model-side claims need Python 3.10+
+ only (`make install`, or the Docker image). RTL claims need Icarus Verilog
+ (open source) or Vivado xsim. C11–C14 need the OSS CAD Suite (included in the Docker image).
+ 
+diff --git a/CONTRIBUTING.md b/CONTRIBUTING.md
+index 93b0d5b..b8c4a8c 100644
+--- a/CONTRIBUTING.md
++++ b/CONTRIBUTING.md
+@@ -75,7 +75,7 @@ commits are never misattributed. Check before the first commit:
+ gh api -X PUT repos/<sayantan-github-username>/rs-ssec-hbm3-decoder/branches/main/protection --input - <<'JSON'
+ {
+   "required_status_checks": {"strict": true, "contexts": [
+-    "Model, theorems, generated files (3.9)", "Model, theorems, generated files (3.12)",
++    "Model, theorems, generated files (3.10)", "Model, theorems, generated files (3.12)",
+     "Ruff", "RTL regression (Icarus Verilog)", "Experiments (smoke)"]},
+   "enforce_admins": true,
+   "required_pull_request_reviews": {"required_approving_review_count": 1,
+diff --git a/Makefile b/Makefile
+index 4e19a82..326e9ca 100644
+--- a/Makefile
++++ b/Makefile
+@@ -109,5 +109,5 @@ docker:            ## build the toolchain image (OSS CAD Suite: Yosys, SBY, Veri
+ 
+ clean:             ## remove build outputs
+ 	rm -rf build .pytest_cache syn/vivado/reports .Xil *.jou *.log experiments/results/*_quick flow/openlane/runs
+-	rm -rf verif/cocotb/sim_build verif/cocotb/results.xml
++	rm -rf verif/cocotb/sim_build verif/cocotb/results*.xml
+ 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+diff --git a/pyproject.toml b/pyproject.toml
+index 2ae6186..6b31834 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -7,7 +7,7 @@ name = "rs-ssec"
+ version = "1.1.0"
+ description = "Bit-accurate reference model of a self-checking RS(19,17) SSEC decoder for HBM3"
+ readme = "README.md"
+-requires-python = ">=3.9"
++requires-python = ">=3.10"
+ license = { text = "MIT" }
+ keywords = ["reed-solomon", "hbm3", "ecc", "fault-tolerance", "rtl", "verilog"]
+ classifiers = [
+@@ -37,7 +37,7 @@ addopts = "-ra"
+ 
+ [tool.ruff]
+ line-length = 130
+-target-version = "py39"
++target-version = "py310"
+ extend-exclude = ["scripts/gen_cse_bank.py", "scripts/gen_ft_tb.py", "scripts/gen_vectors.py"]
+ 
+ [tool.ruff.lint]
+diff --git a/verif/cocotb/Makefile b/verif/cocotb/Makefile
+index c8fd571..e2968d0 100644
+--- a/verif/cocotb/Makefile
++++ b/verif/cocotb/Makefile
+@@ -27,7 +27,15 @@ else ifeq ($(SIM),verilator)
+   EXTRA_ARGS   += -Wno-fatal
+ endif
+ 
+-export ENABLE_CHECK NPOS WORDS SEED
++# One build directory and one results file per configuration. cocotb only rebuilds
++# when a source file changes, not when a parameter does, so a shared sim_build would
++# run the second configuration on the first one's netlist (the Python model would then
++# disagree with the RTL on every retried word).
++CFG               := cse$(USE_CSE)_chk$(ENABLE_CHECK)_n$(NPOS)
++SIM_BUILD          = sim_build/$(SIM)_$(CFG)
++COCOTB_RESULTS_FILE = results_$(SIM)_$(CFG).xml
++
++export ENABLE_CHECK NPOS WORDS SEED COCOTB_RESULTS_FILE
+ export PYTHONPATH := $(REPO)/model:$(PYTHONPATH)
+ 
+ include $(shell cocotb-config --makefiles)/Makefile.sim

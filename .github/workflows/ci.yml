@@ -13,10 +13,11 @@ concurrency:
 jobs:
   model:
     name: Model, theorems, generated files
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false   # one Python version failing must not cancel the other
       matrix:
-        python: ["3.9", "3.12"]
+        python: ["3.10", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,7 +32,7 @@ jobs:
 
   python-lint:
     name: Ruff
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/ruff-action@v1
@@ -41,7 +42,7 @@ jobs:
 
   experiments:
     name: Experiments (smoke)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -56,7 +57,7 @@ jobs:
 
   rtl-sim:
     name: RTL regression (Icarus Verilog)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y iverilog
@@ -69,7 +70,7 @@ jobs:
 
   cocotb:
     name: cocotb constrained-random vs model
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     continue-on-error: true   # make blocking after the first green run
     steps:
       - uses: actions/checkout@v4
@@ -83,4 +84,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cocotb-results
-          path: verif/cocotb/results.xml
+          path: verif/cocotb/results*.xml

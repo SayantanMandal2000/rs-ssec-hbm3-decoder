@@ -27,7 +27,15 @@ else ifeq ($(SIM),verilator)
   EXTRA_ARGS   += -Wno-fatal
 endif
 
-export ENABLE_CHECK NPOS WORDS SEED
+# One build directory and one results file per configuration. cocotb only rebuilds
+# when a source file changes, not when a parameter does, so a shared sim_build would
+# run the second configuration on the first one's netlist (the Python model would then
+# disagree with the RTL on every retried word).
+CFG               := cse$(USE_CSE)_chk$(ENABLE_CHECK)_n$(NPOS)
+SIM_BUILD          = sim_build/$(SIM)_$(CFG)
+COCOTB_RESULTS_FILE = results_$(SIM)_$(CFG).xml
+
+export ENABLE_CHECK NPOS WORDS SEED COCOTB_RESULTS_FILE
 export PYTHONPATH := $(REPO)/model:$(PYTHONPATH)
 
 include $(shell cocotb-config --makefiles)/Makefile.sim
