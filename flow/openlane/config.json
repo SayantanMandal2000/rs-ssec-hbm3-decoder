@@ -1,0 +1,19 @@
+{
+  "DESIGN_NAME": "rs_ssec_decoder_ft",
+  "VERILOG_FILES": [
+    "dir::../../rtl/gf16_cmul.v",
+    "dir::../../rtl/gf16_cmul_bank_cse_p17.v",
+    "dir::../../rtl/gf16_cmul_bank_cse_p19.v",
+    "dir::../../rtl/rs_syndrome.v",
+    "dir::../../rtl/rs_ssec_err_vec_gen.v",
+    "dir::../../rtl/rs_ssec_decoder_ft.v"
+  ],
+  "VERILOG_INCLUDE_DIRS": ["dir::../../rtl"],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 10.0,
+  "FP_CORE_UTIL": 35,
+  "PL_TARGET_DENSITY_PCT": 45,
+  "pdk::sky130*": {
+    "FP_CORE_UTIL": 35
+  }
+}

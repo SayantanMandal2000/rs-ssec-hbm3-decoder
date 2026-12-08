@@ -1,0 +1,37 @@
+name: RTL-to-GDS (experimental)
+
+# Manual only: OpenLane 2 on sky130 for rs_ssec_decoder_ft. Takes ~1 h and ~10 GB.
+on:
+  workflow_dispatch:
+    inputs:
+      clock_period_ns:
+        description: "Target clock period (ns)"
+        default: "10.0"
+
+jobs:
+  openlane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install openlane
+      - name: Set clock period
+        run: |
+          python3 - <<'PY'
+          import json
+          p = "flow/openlane/config.json"
+          c = json.load(open(p)); c["CLOCK_PERIOD"] = float("${{ inputs.clock_period_ns }}")
+          json.dump(c, open(p, "w"), indent=2)
+          PY
+      - run: flow/openlane/run_openlane.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: openlane-run
+          path: |
+            flow/openlane/runs/*/final/
+            flow/openlane/runs/*/reports/
+            flow/openlane/runs/*/*.log
