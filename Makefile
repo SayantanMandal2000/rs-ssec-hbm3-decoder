@@ -13,7 +13,7 @@ endif
 export RUN_ID VERBOSE NO_LOG
 LOG     := bash scripts/logrun.sh
 
-.PHONY: help install test test-all lint lint-verible lint-py fmt gen sim sim-verilator sim-xsim sim-sva waves cocotb \
+.PHONY: help install test test-all elab cov lint lint-verible lint-py fmt gen sim sim-verilator sim-xsim sim-sva waves cocotb \
         logs synth-yosys sky130 formal equiv oss openlane experiments experiments-quick plots results reproduce synth \
         project figures docker clean
 
@@ -45,6 +45,12 @@ gen:               ## regenerate CSE banks and generated testbenches
 
 lint:              ## Verilator -Wall lint, both tops, 5 configurations (LINT_STRICT=0: warnings only)
 	@$(LOG) lint -- flow/lint/run_verilator_lint.sh
+
+elab:              ## strict SystemVerilog elaboration (slang), both tops, 5 configurations
+	@$(LOG) elab -- bash flow/elab/run_slang.sh
+
+cov:               ## RTL code coverage (Verilator) over the regression -> build/cov/{summary.md,html/}
+	@$(LOG) cov -- bash flow/cov/run_cov.sh
 
 lint-verible:      ## Verible style lint of hand-written RTL / SVA / formal code
 	@$(LOG) lint-verible -- flow/lint/run_verible.sh
@@ -84,8 +90,8 @@ formal:            ## SymbiYosys: bounded proofs of protocol/flag/latency/counte
 equiv:             ## Yosys SAT proof that Mod 1 (CSE) is equivalent to the paper's multipliers
 	@$(LOG) equiv -- flow/equiv/run_equiv.sh
 
-oss:               ## whole open-source flow: lint, sims (Icarus + Verilator), synth, equiv, formal
-	@$(MAKE) -k lint sim sim-verilator synth-yosys equiv formal; rc=$$?; $(LOG) --summary; exit $$rc
+oss:               ## whole open-source flow: elab, lint, sims (Icarus + Verilator), coverage, synth, equiv, formal
+	@$(MAKE) -k elab lint sim sim-verilator cov synth-yosys equiv formal; rc=$$?; $(LOG) --summary; exit $$rc
 
 openlane:          ## EXPERIMENTAL RTL-to-GDS on sky130 with OpenLane 2 (Docker, ~10 GB)
 	flow/openlane/run_openlane.sh

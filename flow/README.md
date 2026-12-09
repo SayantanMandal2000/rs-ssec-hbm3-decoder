@@ -66,6 +66,16 @@ These scripts were written and dry-run against stub tools (argument passing, fil
 CI summaries). Their first real run happens in CI. Until all jobs are green, the EDA workflow is advisory;
 set the repository variable `EDA_BLOCKING=true` to make it blocking.
 
+## Elaboration and coverage
+
+- `make elab`: strict SystemVerilog elaboration with **slang** (yosys-slang plugin, part of the
+  OSS CAD Suite) of both top levels in all five configurations. This is the open-source
+  counterpart of the elaboration step of a commercial simulator (VCS `vcs`, Xcelium `xmelab`).
+- `make cov`: every regression testbench built with `verilator --coverage`, merged, filtered to
+  `rtl/`. Report in `build/cov/`: `summary.md` (line coverage per file), `annotated/` (RTL with
+  hit counts; `%000000` = never exercised), `html/index.html` (needs `lcov`).
+  `MIN_LINE=90 make cov` fails below 90 % line coverage.
+
 ## Logs
 
 Every `make` task prints its full output live in the terminal **and** writes it to
