@@ -1,0 +1,639 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index bef9824..a3a4950 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -6,6 +6,12 @@ on:
+   pull_request:
+   workflow_dispatch:
+ 
++# Every step runs a `make` target: the output is shown live here AND written to
++# logs/<RUN_ID>/ by scripts/logrun.sh, which is uploaded as a "logs-*" artifact
++# (never committed: logs/ is git-ignored).
++env:
++  RUN_ID: ci
++
+ concurrency:
+   group: ci-${{ github.ref }}
+   cancel-in-progress: true
+@@ -24,11 +30,17 @@ jobs:
+         with:
+           python-version: ${{ matrix.python }}
+       - run: python -m pip install -e ".[test,experiments]"
+-      - run: python -m pytest
++      - run: make test-all PY=python
+       - name: Published results are reproducible
+         run: |
+-          python scripts/export_results.py > /dev/null
++          make results PY=python
+           git diff --exit-code results/
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-model-py${{ matrix.python }}
++          path: logs/ci/
+ 
+   python-lint:
+     name: Ruff
+@@ -49,11 +61,17 @@ jobs:
+         with:
+           python-version: "3.12"
+       - run: python -m pip install -e ".[experiments]"
+-      - run: python experiments/run.py --quick
++      - run: make experiments-quick PY=python
+       - uses: actions/upload-artifact@v4
+         with:
+           name: experiments-quick
+           path: experiments/results/*_quick
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-experiments
++          path: logs/ci/
+ 
+   rtl-sim:
+     name: RTL regression (Icarus Verilog)
+@@ -61,12 +79,18 @@ jobs:
+     steps:
+       - uses: actions/checkout@v4
+       - run: sudo apt-get update && sudo apt-get install -y iverilog
+-      - run: sim/run.sh -t iverilog
++      - run: make sim
+       - if: always()
+         uses: actions/upload-artifact@v4
+         with:
+           name: sim-logs
+           path: build/sim/
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-rtl-sim
++          path: logs/ci/
+ 
+   cocotb:
+     name: cocotb constrained-random vs model
+@@ -79,9 +103,15 @@ jobs:
+           python-version: "3.12"
+       - run: sudo apt-get update && sudo apt-get install -y iverilog
+       - run: python -m pip install -e ".[cocotb]"
+-      - run: make cocotb
++      - run: make cocotb PY=python
+       - if: always()
+         uses: actions/upload-artifact@v4
+         with:
+           name: cocotb-results
+           path: verif/cocotb/results*.xml
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-cocotb
++          path: logs/ci/
+diff --git a/.github/workflows/eda.yml b/.github/workflows/eda.yml
+index 178aa17..354d2fe 100644
+--- a/.github/workflows/eda.yml
++++ b/.github/workflows/eda.yml
+@@ -21,6 +21,7 @@ concurrency:
+ 
+ env:
+   FORCE_COLOR: "1"
++  RUN_ID: ci        # every `make` task logs to logs/ci/ (uploaded as "logs-*", never committed)
+ 
+ jobs:
+   lint:
+@@ -33,10 +34,16 @@ jobs:
+         with:
+           github-token: ${{ secrets.GITHUB_TOKEN }}
+       - run: verilator --version
+-      - run: flow/lint/run_verilator_lint.sh
++      - run: make lint
+       - if: always()
+         uses: actions/upload-artifact@v4
+         with: { name: lint-verilator, path: build/lint/ }
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-lint
++          path: logs/ci/
+ 
+   verible:
+     name: Verible lint
+@@ -52,7 +59,13 @@ jobs:
+                 | python3 -c "import json,sys; print(next(a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('linux-static-x86_64.tar.gz')))")
+           curl -fsSL "$url" | tar xz -C /opt
+           dirname "$(ls /opt/verible-*/bin/verible-verilog-lint)" >> "$GITHUB_PATH"
+-      - run: flow/lint/run_verible.sh
++      - run: make lint-verible
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-verible
++          path: logs/ci/
+ 
+   sim:
+     name: Simulation (${{ matrix.simulator }})
+@@ -67,10 +80,10 @@ jobs:
+       - uses: YosysHQ/setup-oss-cad-suite@v3
+         with:
+           github-token: ${{ secrets.GITHUB_TOKEN }}
+-      - run: sim/run.sh -t ${{ matrix.simulator }}
++      - run: make ${{ matrix.simulator == 'iverilog' && 'sim' || 'sim-verilator' }}
+       - name: Waveform of the fault-injection test
+         if: always()
+-        run: sim/run.sh --waves -t ${{ matrix.simulator }} tb_rs_ssec_decoder_ft || true
++        run: make waves SIM=${{ matrix.simulator }} TB=tb_rs_ssec_decoder_ft || true
+       - if: always()
+         uses: actions/upload-artifact@v4
+         with:
+@@ -78,6 +91,12 @@ jobs:
+           path: |
+             build/sim/${{ matrix.simulator }}/*.log
+             build/sim/${{ matrix.simulator }}/*.fst
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-sim-${{ matrix.simulator }}
++          path: logs/ci/
+ 
+   synth:
+     name: Yosys synthesis (generic + sky130)
+@@ -89,9 +108,9 @@ jobs:
+         with:
+           github-token: ${{ secrets.GITHUB_TOKEN }}
+       - name: Generic gates
+-        run: flow/synth/run_yosys.sh
++        run: make synth-yosys
+       - name: SkyWater 130 nm cells (area; timing needs OpenSTA)
+-        run: flow/sky130/run_sky130.sh
++        run: make sky130
+       - if: always()
+         uses: actions/upload-artifact@v4
+         with:
+@@ -101,6 +120,12 @@ jobs:
+             build/synth/yosys/*/stat*.txt
+             build/synth/yosys/*/ltp.txt
+             build/synth/yosys/*/yosys.log
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-synth
++          path: logs/ci/
+ 
+   equiv:
+     name: Formal equivalence of Mod 1 (${{ matrix.check }})
+@@ -116,11 +141,17 @@ jobs:
+       - uses: YosysHQ/setup-oss-cad-suite@v3
+         with:
+           github-token: ${{ secrets.GITHUB_TOKEN }}
+-      - run: flow/equiv/run_equiv.sh
++      - run: make equiv
+         env: { CHECKS: "${{ matrix.check }}" }
+       - if: always()
+         uses: actions/upload-artifact@v4
+         with: { name: "equiv-${{ matrix.check }}", path: build/equiv/ }
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-equiv-${{ matrix.check }}
++          path: logs/ci/
+ 
+   formal:
+     name: Formal (${{ matrix.task }})
+@@ -136,7 +167,7 @@ jobs:
+       - uses: YosysHQ/setup-oss-cad-suite@v3
+         with:
+           github-token: ${{ secrets.GITHUB_TOKEN }}
+-      - run: flow/formal/run_sby.sh ${{ matrix.task }}
++      - run: make formal TASKS=${{ matrix.task }}
+       - if: always()
+         uses: actions/upload-artifact@v4
+         with:
+@@ -145,3 +176,9 @@ jobs:
+             build/formal/*.log
+             build/formal/rs_ssec_ft_${{ matrix.task }}/logfile.txt
+             build/formal/rs_ssec_ft_${{ matrix.task }}/engine_*/*.vcd
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-formal-${{ matrix.task }}
++          path: logs/ci/
+diff --git a/.gitignore b/.gitignore
+index 8be88bd..38a68fa 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,5 +1,7 @@
+ # build outputs
+ build/
++# task logs (scripts/logrun.sh); CI uploads them as artifacts, never commits them
++logs/
+ syn/vivado/reports/
+ *.vvp
+ # Vivado / xsim
+diff --git a/Makefile b/Makefile
+index 326e9ca..071b697 100644
+--- a/Makefile
++++ b/Makefile
+@@ -4,9 +4,17 @@ PART    ?= xc7a100tcsg324-1
+ TOPS    := rs_ssec_decoder rs_ssec_decoder_ft
+ RTL     := $(shell grep -v '^\s*//' rtl/rtl.f | grep -v '^+incdir')
+ IMAGE   ?= rs-ssec-dev
++# Every task below shows its full output live AND keeps a log under logs/<RUN_ID>/ (git-ignored).
++# One make invocation = one RUN_ID, so `make oss` puts all its tasks in one folder; logs/latest
++# points at the newest. VERBOSE=0: only pass/fail lines on screen. NO_LOG=1: no log files.
++ifndef RUN_ID
++RUN_ID  := $(shell date +%Y%m%d-%H%M%S)
++endif
++export RUN_ID VERBOSE NO_LOG
++LOG     := scripts/logrun.sh
+ 
+ .PHONY: help install test test-all lint lint-verible lint-py fmt gen sim sim-verilator sim-xsim sim-sva waves cocotb \
+-        synth-yosys sky130 formal equiv oss openlane experiments experiments-quick plots results reproduce synth \
++        logs synth-yosys sky130 formal equiv oss openlane experiments experiments-quick plots results reproduce synth \
+         project figures docker clean
+ 
+ help:              ## show this help
+@@ -17,13 +25,13 @@ install:           ## install the model with all extras (test, experiments, coco
+ 	$(PY) -m pip install -e ".[dev]"
+ 
+ test:              ## fast model tests: field, codec, every testbench vector, theorems, headline numbers
+-	$(PY) -m pytest -m "not slow"
++	@$(LOG) test -- $(PY) -m pytest -m "not slow"
+ 
+ test-all:          ## all model tests incl. generated-file freshness
+-	$(PY) -m pytest
++	@$(LOG) test-all -- $(PY) -m pytest
+ 
+ lint-py:           ## ruff lint + format check
+-	ruff check . && ruff format --check .
++	@$(LOG) lint-py -- sh -c 'ruff check . && ruff format --check .'
+ 
+ fmt:               ## auto-format Python
+ 	ruff format . && ruff check --fix .
+@@ -36,44 +44,48 @@ gen:               ## regenerate CSE banks and generated testbenches
+ 	$(PY) scripts/gen_vectors.py --n 29 --k 27 > verif/tb/tb_rs_ssec_decoder_29_27.v
+ 
+ lint:              ## Verilator -Wall lint, both tops, 5 configurations (LINT_STRICT=0: warnings only)
+-	flow/lint/run_verilator_lint.sh
++	@$(LOG) lint -- flow/lint/run_verilator_lint.sh
+ 
+ lint-verible:      ## Verible style lint of hand-written RTL / SVA / formal code
+-	flow/lint/run_verible.sh
++	@$(LOG) lint-verible -- flow/lint/run_verible.sh
+ 
+ sim:               ## vector regression, Icarus Verilog
+-	sim/run.sh -t iverilog
++	@$(LOG) sim -- sim/run.sh -t iverilog
+ 
+ sim-verilator:     ## vector regression, Verilator (--binary --timing)
+-	sim/run.sh -t verilator
++	@$(LOG) sim-verilator -- sim/run.sh -t verilator
+ 
+ waves:             ## FST waveform of one testbench (TB=..., SIM=iverilog|verilator) -> build/sim/<sim>/<tb>.fst
+-	sim/run.sh --waves -t $(or $(SIM),verilator) $(or $(TB),tb_rs_ssec_decoder_ft)
++	@$(LOG) waves -- sim/run.sh --waves -t $(or $(SIM),verilator) $(or $(TB),tb_rs_ssec_decoder_ft)
+ 
+ sim-xsim:          ## same regression, Vivado xsim
+-	sim/run.sh -t xsim
++	@$(LOG) sim-xsim -- sim/run.sh -t xsim
+ 
+ sim-sva:           ## xsim regression with the SVA checkers bound
+-	sim/run.sh -t xsim --sva
++	@$(LOG) sim-sva -- sim/run.sh -t xsim --sva
+ 
+ cocotb:            ## constrained-random cocotb bench vs the model (proposed + reference configs)
+-	$(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus)
+-	$(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus) USE_CSE=0 ENABLE_CHECK=0 WORDS=1000
++	@$(LOG) cocotb-proposed -- $(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus)
++	@$(LOG) cocotb-reference -- $(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus) USE_CSE=0 ENABLE_CHECK=0 WORDS=1000
++
++logs:              ## list logged runs and the task table of the newest one
++	@ls -1t logs 2>/dev/null | grep -v latest | head -10 || echo "no logs yet"
++	@RUN_ID=$$(readlink logs/latest 2>/dev/null) $(LOG) --summary
+ 
+ synth-yosys:       ## open-source synthesis of the four variants (Yosys + ABC) -> build/synth/yosys/summary.md
+-	flow/synth/run_yosys.sh
++	@$(LOG) synth-yosys -- flow/synth/run_yosys.sh
+ 
+ sky130:            ## map to SkyWater 130 nm cells + OpenSTA timing if installed (PERIOD_NS=5)
+-	flow/sky130/run_sky130.sh
++	@$(LOG) sky130 -- flow/sky130/run_sky130.sh
+ 
+ formal:            ## SymbiYosys: bounded proofs of protocol/flag/latency/counter properties + covers
+-	flow/formal/run_sby.sh $(TASKS)
++	@$(LOG) formal -- flow/formal/run_sby.sh $(TASKS)
+ 
+ equiv:             ## Yosys SAT proof that Mod 1 (CSE) is equivalent to the paper's multipliers
+-	flow/equiv/run_equiv.sh
++	@$(LOG) equiv -- flow/equiv/run_equiv.sh
+ 
+ oss:               ## whole open-source flow: lint, sims (Icarus + Verilator), synth, equiv, formal
+-	$(MAKE) lint sim sim-verilator synth-yosys equiv formal
++	@$(MAKE) -k lint sim sim-verilator synth-yosys equiv formal; rc=$$?; $(LOG) --summary; exit $$rc
+ 
+ openlane:          ## EXPERIMENTAL RTL-to-GDS on sky130 with OpenLane 2 (Docker, ~10 GB)
+ 	flow/openlane/run_openlane.sh
+@@ -86,19 +98,19 @@ project:           ## Vivado GUI project in build/vivado
+ 
+ # ------------------------------------------------------------------ research artefacts
+ experiments:       ## run every experiment in experiments/configs (about 2 min on 2 cores)
+-	$(PY) experiments/run.py
++	@$(LOG) experiments -- $(PY) experiments/run.py
+ 
+ experiments-quick: ## 1/50-size smoke run of every experiment
+-	$(PY) experiments/run.py --quick
++	@$(LOG) experiments-quick -- $(PY) experiments/run.py --quick
+ 
+ plots:             ## figures from experiment results -> docs/figures/experiments
+-	$(PY) experiments/plot.py
++	@$(LOG) plots -- $(PY) experiments/plot.py
+ 
+ results:           ## results/fault_injection_584.csv and results/summary.md
+-	$(PY) scripts/export_results.py
++	@$(LOG) results -- $(PY) scripts/export_results.py
+ 
+ reproduce:         ## everything behind the claims in ARTIFACT.md (model side)
+-	$(MAKE) test-all results experiments plots
++	@$(MAKE) -k test-all results experiments plots; rc=$$?; $(LOG) --summary; exit $$rc
+ 
+ figures:           ## rebuild architecture figures from TikZ (needs TeX Live)
+ 	docs/figures/src/build.sh
+diff --git a/flow/README.md b/flow/README.md
+index 673ebf0..d986a9a 100644
+--- a/flow/README.md
++++ b/flow/README.md
+@@ -65,3 +65,22 @@ flow/
+ These scripts were written and dry-run against stub tools (argument passing, file lists, report parsing,
+ CI summaries). Their first real run happens in CI. Until all jobs are green, the EDA workflow is advisory;
+ set the repository variable `EDA_BLOCKING=true` to make it blocking.
++
++## Logs
++
++Every `make` task prints its full output live in the terminal **and** writes it to
++`logs/<RUN_ID>/` (git-ignored, never committed):
++
++```
++logs/latest -> 20261209-091500/
++    index.tsv              task, PASS/FAIL, exit code, seconds, log file
++    lint.log               everything the task printed, with header (command, commit, time) and footer (exit code, duration)
++    lint/build/lint/...    copies of the per-tool logs the task wrote (one per testbench / variant / proof / sby task)
++    sim.log  sim/...  synth-yosys.log  equiv.log  formal.log  ...
++```
++
++One `make` command is one run, so `make oss` collects all its tasks in one folder and ends
++with a PASS/FAIL table. `make logs` shows that table for the newest run.
++`VERBOSE=0` shows only the pass/fail lines on screen (the logs stay complete); `NO_LOG=1`
++skips the log files. In CI the same targets run, the output appears in the job log, and
++`logs/ci/` is uploaded as a `logs-<job>` artifact on every run, pass or fail.
+diff --git a/flow/common.sh b/flow/common.sh
+index 7a7b923..cf97c76 100644
+--- a/flow/common.sh
++++ b/flow/common.sh
+@@ -29,5 +29,21 @@ need() {  # need <tool>...  : exit 127 with a hint if a tool is missing
+   [ $missing -eq 0 ] || exit 127
+ }
+ 
++# Run a tool and keep its output in a log file. VERBOSE=1 (default) also shows the
++# output live in the terminal; VERBOSE=0 only writes the file.
++#   logged <logfile> <command...>       overwrite the log
++#   logged -a <logfile> <command...>    append to it
++VERBOSE="${VERBOSE:-1}"
++logged() {
++  local mode=""; [ "$1" = "-a" ] && { mode="-a"; shift; }
++  local log="$1"; shift
++  if [ "$VERBOSE" = 1 ]; then
++    "$@" 2>&1 | tee $mode "$log" | sed 's/^/    | /'; return "${PIPESTATUS[0]}"
++  elif [ -n "$mode" ]; then "$@" >> "$log" 2>&1
++  else "$@" > "$log" 2>&1; fi
++}
++# yosys: -q keeps its banner/progress off the terminal when not verbose (the -l log is always full)
++YQ=""; [ "$VERBOSE" = 1 ] || YQ="-q"
++
+ # append a markdown fragment to the GitHub Actions job summary when running in CI
+ summary() { if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat >> "$GITHUB_STEP_SUMMARY"; else cat > /dev/null; fi; }
+diff --git a/flow/equiv/run_equiv.sh b/flow/equiv/run_equiv.sh
+index 9d8a018..29c50fa 100755
+--- a/flow/equiv/run_equiv.sh
++++ b/flow/equiv/run_equiv.sh
+@@ -29,7 +29,9 @@ opt -full
+ sat -verify -prove ok 1 -timeout ${SAT_TIMEOUT:-${LIMIT[$c]}} -show-ports
+ YS
+   t0=$(date +%s)
+-  if yosys -q -l "$out/$c.log" -s "$out/$c.ys" > /dev/null 2>&1 && grep -q "SUCCESS" "$out/$c.log"; then
++  c_info "$c: yosys sat -prove (limit ${SAT_TIMEOUT:-${LIMIT[$c]}}s)"
++  if yosys $YQ -l "$out/$c.log" -s "$out/$c.ys" 2>&1 | { if [ "$VERBOSE" = 1 ]; then sed 's/^/    | /'; else cat > /dev/null; fi; } &&
++     grep -q "SUCCESS" "$out/$c.log"; then
+     c_ok "$c: equivalent ($(( $(date +%s) - t0 ))s)"; rows+="| \`$c\` | proven equivalent | $(( $(date +%s) - t0 ))s |\n"
+   else
+     if grep -qi "time out\|timeout" "$out/$c.log"; then
+diff --git a/flow/formal/run_sby.sh b/flow/formal/run_sby.sh
+index 6e502ae..bd6f62d 100755
+--- a/flow/formal/run_sby.sh
++++ b/flow/formal/run_sby.sh
+@@ -18,7 +18,8 @@ tasks=("$@"); [ ${#tasks[@]} -eq 0 ] && tasks=(protocol protocol_ref protocol_19
+ fail=0; rows=""
+ for t in "${tasks[@]}"; do
+   t0=$(date +%s)
+-  if sby -f rs_ssec_ft.sby "$t" > "sby_$t.log" 2>&1; then
++  c_info "sby task $t"
++  if logged "sby_$t.log" sby -f rs_ssec_ft.sby "$t"; then
+     st=PASS; c_ok "$t ($(( $(date +%s) - t0 ))s)"
+   else
+     st=FAIL; fail=1; c_fail "$t (see $out/sby_$t.log)"; grep -E "Assert failed|failed assertion|trace|ERROR|summary" "sby_$t.log" | head -15
+diff --git a/flow/lint/run_verible.sh b/flow/lint/run_verible.sh
+index da50962..d9ab0b3 100755
+--- a/flow/lint/run_verible.sh
++++ b/flow/lint/run_verible.sh
+@@ -8,7 +8,8 @@ for f in "$ROOT"/rtl/*.v "$ROOT"/verif/sva/*.sv "$ROOT"/verif/formal/*.sv; do
+   [ -f "$f" ] && files+=("$f")
+ done
+ log="$BUILD/lint/verible.log"; mkdir -p "$(dirname "$log")"
+-if verible-verilog-lint --rules_config="$ROOT/flow/lint/verible.rules" "${files[@]}" > "$log" 2>&1; then
++c_info "verible-verilog-lint on ${#files[@]} files"
++if logged "$log" verible-verilog-lint --rules_config="$ROOT/flow/lint/verible.rules" "${files[@]}"; then
+   c_ok "verible: ${#files[@]} files clean"; echo "### Verible lint: ${#files[@]} files clean" | summary
+ else
+   n=$(wc -l < "$log"); c_fail "verible: $n findings (see $log)"; head -40 "$log"
+diff --git a/flow/lint/run_verilator_lint.sh b/flow/lint/run_verilator_lint.sh
+index b6e9bfd..ce10411 100755
+--- a/flow/lint/run_verilator_lint.sh
++++ b/flow/lint/run_verilator_lint.sh
+@@ -20,8 +20,9 @@ for c in "${configs[@]}"; do
+   tag="${top}_$(echo "$params" | tr -d ' -' | tr '=' '_' )"
+   log="$out/$tag.log"
+   # shellcheck disable=SC2086
+-  if verilator --lint-only -Wall "${fatal[@]}" -I"$RTL_DIR" --top-module "$top" $params \
+-       "$ROOT/flow/lint/verilator.vlt" "${RTL_FILES[@]}" > "$log" 2>&1; then
++  c_info "verilator --lint-only -Wall --top-module $top $params"
++  if logged "$log" verilator --lint-only -Wall "${fatal[@]}" -I"$RTL_DIR" --top-module "$top" $params \
++       "$ROOT/flow/lint/verilator.vlt" "${RTL_FILES[@]}"; then
+     n=$(grep -c '%Warning' "$log" || true); c_ok "$top $params  ($n warnings)"; rows+="| \`$top\` | \`$params\` | pass | $n |\n"
+   else
+     c_fail "$top $params  (see $log)"; grep -E '%(Error|Warning)' "$log" | head -20; fail=1; rows+="| \`$top\` | \`$params\` | **fail** | $(grep -c '%' "$log" || true) |\n"
+diff --git a/flow/sky130/run_sky130.sh b/flow/sky130/run_sky130.sh
+index 209ee8d..1cda178 100755
+--- a/flow/sky130/run_sky130.sh
++++ b/flow/sky130/run_sky130.sh
+@@ -23,7 +23,7 @@ while read -r name top params; do
+   [[ -z "$name" || "$name" == \#* ]] && continue
+   nl="$out/$name/netlist_lib.v"; [ -f "$nl" ] || continue
+   seq=0; [[ $top == rs_ssec_decoder_ft ]] && seq=1
+-  NETLIST="$nl" TOP="$top" SEQ=$seq sta -no_splash -exit "$ROOT/flow/sky130/sta.tcl" > "$out/$name/sta.log" 2>&1 || true
++  NETLIST="$nl" TOP="$top" SEQ=$seq logged "$out/$name/sta.log" sta -no_splash -exit "$ROOT/flow/sky130/sta.tcl" || true
+   wns=$(grep -oE 'wns[^0-9-]*-?[0-9.]+' "$out/$name/sta.log" | grep -oE -- '-?[0-9.]+$' | head -1)
+   arr=$(grep -E 'data arrival time' "$out/$name/sta.log" | head -1 | awk '{print $1}')
+   c_ok "$name: data arrival ${arr:-?} ns, WNS ${wns:-?} ns @ ${PERIOD_NS} ns"
+diff --git a/flow/synth/run_yosys.sh b/flow/synth/run_yosys.sh
+index b5b4d9e..c83d06a 100755
+--- a/flow/synth/run_yosys.sh
++++ b/flow/synth/run_yosys.sh
+@@ -43,7 +43,7 @@ while read -r name top params; do
+     fi
+   } > "$d/synth.ys"
+   c_info "$name: $top $params"
+-  if yosys -q -l "$d/yosys.log" -s "$d/synth.ys" > /dev/null 2>&1; then
++  if yosys $YQ -l "$d/yosys.log" -s "$d/synth.ys" 2>&1 | { if [ "$VERBOSE" = 1 ]; then sed 's/^/    | /'; else cat > /dev/null; fi; }; then
+     c_ok "$name"
+   else
+     c_fail "$name (see $d/yosys.log)"; tail -20 "$d/yosys.log"; fail=1
+diff --git a/scripts/logrun.sh b/scripts/logrun.sh
+new file mode 100755
+index 0000000..f35930c
+--- /dev/null
++++ b/scripts/logrun.sh
+@@ -0,0 +1,76 @@
++#!/usr/bin/env bash
++# Run one task, show everything it prints live in the terminal, and keep a log of it.
++#
++#   scripts/logrun.sh <name> -- <command...>    run + log (used by every `make` target)
++#   scripts/logrun.sh --summary                 table of every task in the current run
++#
++# Logs go to logs/<RUN_ID>/ (git-ignored; uploaded as a CI artifact instead):
++#   <name>.log      full terminal output of the task (colour codes stripped), with a header
++#                   (command, branch, commit, start time) and a footer (exit code, duration)
++#   <name>/...      copies of the tool logs the task wrote under build/ and verif/cocotb/
++#                   (per-testbench sim logs, yosys.log, sby logs, cocotb results xml, ...)
++#   index.tsv       one line per task: name, PASS/FAIL, exit code, seconds, log file
++# logs/latest points at the newest run. One `make` invocation = one RUN_ID (set in the
++# Makefile), so `make oss` collects lint, sims, synth, equiv and formal in one folder.
++# NO_LOG=1 runs the command without logging.
++set -uo pipefail
++cd "$(dirname "$0")/.."
++LOG_ROOT="${LOG_ROOT:-logs}"
++RUN_ID="${RUN_ID:-$(date +%Y%m%d-%H%M%S)}"
++dir="$LOG_ROOT/$RUN_ID"
++
++summary() {
++  [ -f "$dir/index.tsv" ] || { echo "no tasks logged in $dir"; return 0; }
++  echo
++  echo "================ run $RUN_ID  ($dir) ================"
++  awk -F'\t' '{ printf "  %-4s  %-22s %6ss   %s\n", $2, $1, $4, $5 }' "$dir/index.tsv"
++  echo "======================================================"
++}
++
++if [ "${1:-}" = "--summary" ]; then summary; exit 0; fi
++
++name="${1:?usage: logrun.sh <name> -- <command...>}"; shift
++[ "${1:-}" = "--" ] && shift
++[ $# -gt 0 ] || { echo "logrun.sh: no command"; exit 2; }
++if [ "${NO_LOG:-0}" = 1 ]; then exec "$@"; fi
++
++mkdir -p "$dir"
++log="$dir/$name.log"
++marker="$dir/.start_$name"; touch "$marker"
++t0=$(date +%s)
++{
++  echo "### task    : $name"
++  echo "### command : $*"
++  echo "### branch  : $(git rev-parse --abbrev-ref HEAD 2>/dev/null) @ $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet 2>/dev/null || echo ' (uncommitted changes)')"
++  echo "### started : $(date '+%Y-%m-%d %H:%M:%S %Z')   host: $(hostname)"
++  echo "### log     : $log"
++  echo
++} | tee "$log"
++
++# live output + log; line-buffered so long tools (sby, yosys) stream instead of arriving in bursts
++if command -v stdbuf >/dev/null 2>&1; then buf=(stdbuf -oL -eL); else buf=(); fi
++"${buf[@]}" "$@" 2>&1 | tee -a "$log"
++rc=${PIPESTATUS[0]}
++dt=$(( $(date +%s) - t0 ))
++st=PASS; [ "$rc" -ne 0 ] && st=FAIL
++
++# copy the per-tool logs this task produced
++find build verif/cocotb -newer "$marker" -type f \
++     \( -name '*.log' -o -name 'results*.xml' -o -name 'summary.md' -o -name 'logfile.txt' -o -name 'stat*.txt' -o -name 'ltp.txt' \) \
++     -not -path '*/sim_build/*' 2>/dev/null |
++while read -r f; do mkdir -p "$dir/$name/$(dirname "$f")"; cp "$f" "$dir/$name/$f"; done
++rm -f "$marker"
++
++{
++  echo
++  echo "### finished: $(date '+%Y-%m-%d %H:%M:%S %Z')   exit code $rc   ($st, ${dt}s)"
++  [ -d "$dir/$name" ] && echo "### tool logs: $dir/$name/"
++} | tee -a "$log"
++sed -i 's/\x1b\[[0-9;]*[A-Za-z]//g' "$log"          # keep the file readable (no colour codes)
++
++printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$st" "$rc" "$dt" "$log" >> "$dir/index.tsv"
++ln -sfn "$RUN_ID" "$LOG_ROOT/latest" 2>/dev/null || true
++if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
++  echo "- **$name**: $st (${dt}s), full log in the \`logs\` artifact: \`$log\`" >> "$GITHUB_STEP_SUMMARY"
++fi
++exit "$rc"
+diff --git a/sim/run.sh b/sim/run.sh
+index 1e746d8..56c8e77 100755
+--- a/sim/run.sh
++++ b/sim/run.sh
+@@ -9,6 +9,15 @@
+ # Logs and waveforms: build/sim/<tool>/<tb>.{log,fst}. Exit code = number of failing testbenches.
+ set -uo pipefail
+ cd "$(dirname "$0")/.."
++# VERBOSE=1 (default): tool output live in the terminal and in build/sim/<tool>/<tb>.log
++VERBOSE="${VERBOSE:-1}"
++logged() {
++  local mode=""; [ "$1" = "-a" ] && { mode="-a"; shift; }
++  local log="$1"; shift
++  if [ "$VERBOSE" = 1 ]; then "$@" 2>&1 | tee $mode "$log" | sed 's/^/    | /'; return "${PIPESTATUS[0]}"
++  elif [ -n "$mode" ]; then "$@" >> "$log" 2>&1
++  else "$@" > "$log" 2>&1; fi
++}
+ tool=iverilog; sva=0; waves=0
+ while [[ "${1:-}" == -* ]]; do
+   case $1 in
+@@ -38,24 +47,25 @@ while read -r tb rest; do
+   pattern=$(echo "$rest" | sed -E 's/[[:space:]]+\+.*$//; s/[[:space:]]+$//')
+   plus=$(echo "$rest" | grep -oE '\+[A-Za-z_]+=[^ ]+' || true)
+   log=$out/$tb.log; n=$((n+1)); t0=$(date +%s)
++  echo "RUN   $tb  ($tool)"
+   top=$tb; extra=""; wplus=""
+   if [[ $waves == 1 ]]; then top=tb_waves; extra="verif/tb/tb_waves.v"; wplus="+dumpfile=$out/$tb.fst"; fi
+   case $tool in
+     iverilog)
+-      iverilog -g2005 -Wall -I rtl -DTBTOP="$tb" -s "$top" -o "$out/$tb.vvp" $rtl "verif/tb/$tb.v" $extra > "$log" 2>&1 &&
+-      vvp -n "$out/$tb.vvp" $([[ $waves == 1 ]] && echo -fst) $plus $wplus >> "$log" 2>&1 ;;
++      logged "$log" iverilog -g2005 -Wall -I rtl -DTBTOP="$tb" -s "$top" -o "$out/$tb.vvp" $rtl "verif/tb/$tb.v" $extra &&
++      logged -a "$log" vvp -n "$out/$tb.vvp" $([[ $waves == 1 ]] && echo -fst) $plus $wplus ;;
+     verilator)
+-      verilator --binary --timing -j 0 -Wno-fatal -Wno-lint -Wno-style -O2 \
++      logged "$log" verilator --binary --timing -j 0 -Wno-fatal -Wno-lint -Wno-style -O2 \
+         $([[ $waves == 1 ]] && echo --trace-fst) -Irtl -DTBTOP="$tb" --top-module "$top" \
+-        -Mdir "$objroot/$tb.obj" -o "$tb" $rtl "verif/tb/$tb.v" $extra > "$log" 2>&1 &&
+-      "$objroot/$tb.obj/$tb" $plus $wplus >> "$log" 2>&1 ;;
++        -Mdir "$objroot/$tb.obj" -o "$tb" $rtl "verif/tb/$tb.v" $extra &&
++      logged -a "$log" "$objroot/$tb.obj/$tb" $plus $wplus ;;
+     xsim)
+       ( cd "$out" &&
+         xvlog -i ../../../rtl $(for f in $rtl; do echo ../../../$f; done) ../../../verif/tb/$tb.v &&
+         if [[ $sva == 1 ]]; then xvlog -sv -i ../../../rtl ../../../verif/sva/*.sv && tops="$tb rs_ssec_sva_bind"; else tops=$tb; fi &&
+         xelab -debug typical -s "${tb}_snap" $tops &&
+         xsim "${tb}_snap" -R $(for p in $plus; do echo -testplusarg "${p#+}" | sed 's#=verif/tb/#=../../../verif/tb/#'; done)
+-      ) > "$log" 2>&1 ;;
++      ) 2>&1 | tee "$log" | { if [ "$VERBOSE" = 1 ]; then sed 's/^/    | /'; else cat > /dev/null; fi; } ;;
+     *) echo "unknown tool $tool (iverilog | verilator | xsim)"; exit 2 ;;
+   esac
+   dt=$(( $(date +%s) - t0 ))

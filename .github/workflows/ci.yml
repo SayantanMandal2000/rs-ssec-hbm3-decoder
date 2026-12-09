@@ -6,6 +6,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Every step runs a `make` target: the output is shown live here AND written to
+# logs/<RUN_ID>/ by scripts/logrun.sh, which is uploaded as a "logs-*" artifact
+# (never committed: logs/ is git-ignored).
+env:
+  RUN_ID: ci
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -24,11 +30,17 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e ".[test,experiments]"
-      - run: python -m pytest
+      - run: make test-all PY=python
       - name: Published results are reproducible
         run: |
-          python scripts/export_results.py > /dev/null
+          make results PY=python
           git diff --exit-code results/
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-model-py${{ matrix.python }}
+          path: logs/ci/
 
   python-lint:
     name: Ruff
@@ -49,11 +61,17 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -e ".[experiments]"
-      - run: python experiments/run.py --quick
+      - run: make experiments-quick PY=python
       - uses: actions/upload-artifact@v4
         with:
           name: experiments-quick
           path: experiments/results/*_quick
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-experiments
+          path: logs/ci/
 
   rtl-sim:
     name: RTL regression (Icarus Verilog)
@@ -61,12 +79,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y iverilog
-      - run: sim/run.sh -t iverilog
+      - run: make sim
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sim-logs
           path: build/sim/
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-rtl-sim
+          path: logs/ci/
 
   cocotb:
     name: cocotb constrained-random vs model
@@ -79,9 +103,15 @@ jobs:
           python-version: "3.12"
       - run: sudo apt-get update && sudo apt-get install -y iverilog
       - run: python -m pip install -e ".[cocotb]"
-      - run: make cocotb
+      - run: make cocotb PY=python
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cocotb-results
           path: verif/cocotb/results*.xml
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-cocotb
+          path: logs/ci/

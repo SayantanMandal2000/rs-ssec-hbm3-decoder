@@ -1,0 +1,30 @@
+diff --git a/verif/cocotb/Makefile b/verif/cocotb/Makefile
+index e2968d0..7c763dd 100644
+--- a/verif/cocotb/Makefile
++++ b/verif/cocotb/Makefile
+@@ -3,7 +3,9 @@
+ #   make ENABLE_CHECK=0 USE_CSE=0   paper-like reference configuration
+ #   make SIM=verilator           Verilator 5.x
+ #   make WORDS=20000 SEED=7      longer / different random run
+-REPO          := $(abspath ../..)
++# Relative on purpose: Make splits paths at spaces, so an absolute path would break a
++# clone under e.g. "/mnt/d/My Classes/...". The simulator runs from this directory.
++REPO          := ../..
+ SIM          ?= icarus
+ TOPLEVEL_LANG = verilog
+ USE_CSE      ?= 1
+@@ -33,9 +35,13 @@ endif
+ # disagree with the RTL on every retried word).
+ CFG               := cse$(USE_CSE)_chk$(ENABLE_CHECK)_n$(NPOS)
+ SIM_BUILD          = sim_build/$(SIM)_$(CFG)
++# repo path with spaces: keep the build directory outside it (space-free) as well
++ifneq ($(word 2,$(CURDIR)),)
++  SIM_BUILD        = $(HOME)/.cache/rs-ssec/cocotb/$(shell printf '%s' "$(CURDIR)" | cksum | cut -d' ' -f1)/$(SIM)_$(CFG)
++endif
+ COCOTB_RESULTS_FILE = results_$(SIM)_$(CFG).xml
+ 
+ export ENABLE_CHECK NPOS WORDS SEED COCOTB_RESULTS_FILE
+-export PYTHONPATH := $(REPO)/model:$(PYTHONPATH)
++export PYTHONPATH := $(CURDIR)/$(REPO)/model:$(PYTHONPATH)
+ 
+ include $(shell cocotb-config --makefiles)/Makefile.sim

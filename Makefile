@@ -4,9 +4,17 @@ PART    ?= xc7a100tcsg324-1
 TOPS    := rs_ssec_decoder rs_ssec_decoder_ft
 RTL     := $(shell grep -v '^\s*//' rtl/rtl.f | grep -v '^+incdir')
 IMAGE   ?= rs-ssec-dev
+# Every task below shows its full output live AND keeps a log under logs/<RUN_ID>/ (git-ignored).
+# One make invocation = one RUN_ID, so `make oss` puts all its tasks in one folder; logs/latest
+# points at the newest. VERBOSE=0: only pass/fail lines on screen. NO_LOG=1: no log files.
+ifndef RUN_ID
+RUN_ID  := $(shell date +%Y%m%d-%H%M%S)
+endif
+export RUN_ID VERBOSE NO_LOG
+LOG     := scripts/logrun.sh
 
 .PHONY: help install test test-all lint lint-verible lint-py fmt gen sim sim-verilator sim-xsim sim-sva waves cocotb \
-        synth-yosys sky130 formal equiv oss openlane experiments experiments-quick plots results reproduce synth \
+        logs synth-yosys sky130 formal equiv oss openlane experiments experiments-quick plots results reproduce synth \
         project figures docker clean
 
 help:              ## show this help
@@ -17,13 +25,13 @@ install:           ## install the model with all extras (test, experiments, coco
 	$(PY) -m pip install -e ".[dev]"
 
 test:              ## fast model tests: field, codec, every testbench vector, theorems, headline numbers
-	$(PY) -m pytest -m "not slow"
+	@$(LOG) test -- $(PY) -m pytest -m "not slow"
 
 test-all:          ## all model tests incl. generated-file freshness
-	$(PY) -m pytest
+	@$(LOG) test-all -- $(PY) -m pytest
 
 lint-py:           ## ruff lint + format check
-	ruff check . && ruff format --check .
+	@$(LOG) lint-py -- sh -c 'ruff check . && ruff format --check .'
 
 fmt:               ## auto-format Python
 	ruff format . && ruff check --fix .
@@ -36,44 +44,48 @@ gen:               ## regenerate CSE banks and generated testbenches
 	$(PY) scripts/gen_vectors.py --n 29 --k 27 > verif/tb/tb_rs_ssec_decoder_29_27.v
 
 lint:              ## Verilator -Wall lint, both tops, 5 configurations (LINT_STRICT=0: warnings only)
-	flow/lint/run_verilator_lint.sh
+	@$(LOG) lint -- flow/lint/run_verilator_lint.sh
 
 lint-verible:      ## Verible style lint of hand-written RTL / SVA / formal code
-	flow/lint/run_verible.sh
+	@$(LOG) lint-verible -- flow/lint/run_verible.sh
 
 sim:               ## vector regression, Icarus Verilog
-	sim/run.sh -t iverilog
+	@$(LOG) sim -- sim/run.sh -t iverilog
 
 sim-verilator:     ## vector regression, Verilator (--binary --timing)
-	sim/run.sh -t verilator
+	@$(LOG) sim-verilator -- sim/run.sh -t verilator
 
 waves:             ## FST waveform of one testbench (TB=..., SIM=iverilog|verilator) -> build/sim/<sim>/<tb>.fst
-	sim/run.sh --waves -t $(or $(SIM),verilator) $(or $(TB),tb_rs_ssec_decoder_ft)
+	@$(LOG) waves -- sim/run.sh --waves -t $(or $(SIM),verilator) $(or $(TB),tb_rs_ssec_decoder_ft)
 
 sim-xsim:          ## same regression, Vivado xsim
-	sim/run.sh -t xsim
+	@$(LOG) sim-xsim -- sim/run.sh -t xsim
 
 sim-sva:           ## xsim regression with the SVA checkers bound
-	sim/run.sh -t xsim --sva
+	@$(LOG) sim-sva -- sim/run.sh -t xsim --sva
 
 cocotb:            ## constrained-random cocotb bench vs the model (proposed + reference configs)
-	$(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus)
-	$(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus) USE_CSE=0 ENABLE_CHECK=0 WORDS=1000
+	@$(LOG) cocotb-proposed -- $(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus)
+	@$(LOG) cocotb-reference -- $(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus) USE_CSE=0 ENABLE_CHECK=0 WORDS=1000
+
+logs:              ## list logged runs and the task table of the newest one
+	@ls -1t logs 2>/dev/null | grep -v latest | head -10 || echo "no logs yet"
+	@RUN_ID=$$(readlink logs/latest 2>/dev/null) $(LOG) --summary
 
 synth-yosys:       ## open-source synthesis of the four variants (Yosys + ABC) -> build/synth/yosys/summary.md
-	flow/synth/run_yosys.sh
+	@$(LOG) synth-yosys -- flow/synth/run_yosys.sh
 
 sky130:            ## map to SkyWater 130 nm cells + OpenSTA timing if installed (PERIOD_NS=5)
-	flow/sky130/run_sky130.sh
+	@$(LOG) sky130 -- flow/sky130/run_sky130.sh
 
 formal:            ## SymbiYosys: bounded proofs of protocol/flag/latency/counter properties + covers
-	flow/formal/run_sby.sh $(TASKS)
+	@$(LOG) formal -- flow/formal/run_sby.sh $(TASKS)
 
 equiv:             ## Yosys SAT proof that Mod 1 (CSE) is equivalent to the paper's multipliers
-	flow/equiv/run_equiv.sh
+	@$(LOG) equiv -- flow/equiv/run_equiv.sh
 
 oss:               ## whole open-source flow: lint, sims (Icarus + Verilator), synth, equiv, formal
-	$(MAKE) lint sim sim-verilator synth-yosys equiv formal
+	@$(MAKE) -k lint sim sim-verilator synth-yosys equiv formal; rc=$$?; $(LOG) --summary; exit $$rc
 
 openlane:          ## EXPERIMENTAL RTL-to-GDS on sky130 with OpenLane 2 (Docker, ~10 GB)
 	flow/openlane/run_openlane.sh
@@ -86,19 +98,19 @@ project:           ## Vivado GUI project in build/vivado
 
 # ------------------------------------------------------------------ research artefacts
 experiments:       ## run every experiment in experiments/configs (about 2 min on 2 cores)
-	$(PY) experiments/run.py
+	@$(LOG) experiments -- $(PY) experiments/run.py
 
 experiments-quick: ## 1/50-size smoke run of every experiment
-	$(PY) experiments/run.py --quick
+	@$(LOG) experiments-quick -- $(PY) experiments/run.py --quick
 
 plots:             ## figures from experiment results -> docs/figures/experiments
-	$(PY) experiments/plot.py
+	@$(LOG) plots -- $(PY) experiments/plot.py
 
 results:           ## results/fault_injection_584.csv and results/summary.md
-	$(PY) scripts/export_results.py
+	@$(LOG) results -- $(PY) scripts/export_results.py
 
 reproduce:         ## everything behind the claims in ARTIFACT.md (model side)
-	$(MAKE) test-all results experiments plots
+	@$(MAKE) -k test-all results experiments plots; rc=$$?; $(LOG) --summary; exit $$rc
 
 figures:           ## rebuild architecture figures from TikZ (needs TeX Live)
 	docs/figures/src/build.sh
@@ -109,5 +121,5 @@ docker:            ## build the toolchain image (OSS CAD Suite: Yosys, SBY, Veri
 
 clean:             ## remove build outputs
 	rm -rf build .pytest_cache syn/vivado/reports .Xil *.jou *.log experiments/results/*_quick flow/openlane/runs
-	rm -rf verif/cocotb/sim_build verif/cocotb/results*.xml
+	rm -rf verif/cocotb/sim_build verif/cocotb/results*.xml $(HOME)/.cache/rs-ssec
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
