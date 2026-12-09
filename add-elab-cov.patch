@@ -1,0 +1,230 @@
+diff --git a/.github/workflows/eda.yml b/.github/workflows/eda.yml
+index 354d2fe..25f0100 100644
+--- a/.github/workflows/eda.yml
++++ b/.github/workflows/eda.yml
+@@ -45,6 +45,50 @@ jobs:
+           name: logs-lint
+           path: logs/ci/
+ 
++  elab:
++    name: Elaboration (slang)
++    runs-on: ubuntu-24.04
++    continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
++    steps:
++      - uses: actions/checkout@v4
++      - uses: YosysHQ/setup-oss-cad-suite@v3
++        with:
++          github-token: ${{ secrets.GITHUB_TOKEN }}
++      - run: make elab
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-elab
++          path: logs/ci/
++
++  coverage:
++    name: Code coverage (Verilator)
++    runs-on: ubuntu-24.04
++    continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
++    steps:
++      - uses: actions/checkout@v4
++      - uses: YosysHQ/setup-oss-cad-suite@v3
++        with:
++          github-token: ${{ secrets.GITHUB_TOKEN }}
++      - run: sudo apt-get update && sudo apt-get install -y lcov
++      - run: make cov
++      - if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: coverage-report
++          path: |
++            build/cov/summary.md
++            build/cov/coverage.info
++            build/cov/html/
++            build/cov/annotated/
++      - name: Upload task logs
++        if: always()
++        uses: actions/upload-artifact@v4
++        with:
++          name: logs-coverage
++          path: logs/ci/
++
+   verible:
+     name: Verible lint
+     runs-on: ubuntu-24.04
+diff --git a/Makefile b/Makefile
+index 942ac23..7fe7885 100644
+--- a/Makefile
++++ b/Makefile
+@@ -13,7 +13,7 @@ endif
+ export RUN_ID VERBOSE NO_LOG
+ LOG     := bash scripts/logrun.sh
+ 
+-.PHONY: help install test test-all lint lint-verible lint-py fmt gen sim sim-verilator sim-xsim sim-sva waves cocotb \
++.PHONY: help install test test-all elab cov lint lint-verible lint-py fmt gen sim sim-verilator sim-xsim sim-sva waves cocotb \
+         logs synth-yosys sky130 formal equiv oss openlane experiments experiments-quick plots results reproduce synth \
+         project figures docker clean
+ 
+@@ -46,6 +46,12 @@ gen:               ## regenerate CSE banks and generated testbenches
+ lint:              ## Verilator -Wall lint, both tops, 5 configurations (LINT_STRICT=0: warnings only)
+ 	@$(LOG) lint -- flow/lint/run_verilator_lint.sh
+ 
++elab:              ## strict SystemVerilog elaboration (slang), both tops, 5 configurations
++	@$(LOG) elab -- bash flow/elab/run_slang.sh
++
++cov:               ## RTL code coverage (Verilator) over the regression -> build/cov/{summary.md,html/}
++	@$(LOG) cov -- bash flow/cov/run_cov.sh
++
+ lint-verible:      ## Verible style lint of hand-written RTL / SVA / formal code
+ 	@$(LOG) lint-verible -- flow/lint/run_verible.sh
+ 
+@@ -84,8 +90,8 @@ formal:            ## SymbiYosys: bounded proofs of protocol/flag/latency/counte
+ equiv:             ## Yosys SAT proof that Mod 1 (CSE) is equivalent to the paper's multipliers
+ 	@$(LOG) equiv -- flow/equiv/run_equiv.sh
+ 
+-oss:               ## whole open-source flow: lint, sims (Icarus + Verilator), synth, equiv, formal
+-	@$(MAKE) -k lint sim sim-verilator synth-yosys equiv formal; rc=$$?; $(LOG) --summary; exit $$rc
++oss:               ## whole open-source flow: elab, lint, sims (Icarus + Verilator), coverage, synth, equiv, formal
++	@$(MAKE) -k elab lint sim sim-verilator cov synth-yosys equiv formal; rc=$$?; $(LOG) --summary; exit $$rc
+ 
+ openlane:          ## EXPERIMENTAL RTL-to-GDS on sky130 with OpenLane 2 (Docker, ~10 GB)
+ 	flow/openlane/run_openlane.sh
+diff --git a/flow/README.md b/flow/README.md
+index d986a9a..2034311 100644
+--- a/flow/README.md
++++ b/flow/README.md
+@@ -66,6 +66,16 @@ These scripts were written and dry-run against stub tools (argument passing, fil
+ CI summaries). Their first real run happens in CI. Until all jobs are green, the EDA workflow is advisory;
+ set the repository variable `EDA_BLOCKING=true` to make it blocking.
+ 
++## Elaboration and coverage
++
++- `make elab`: strict SystemVerilog elaboration with **slang** (yosys-slang plugin, part of the
++  OSS CAD Suite) of both top levels in all five configurations. This is the open-source
++  counterpart of the elaboration step of a commercial simulator (VCS `vcs`, Xcelium `xmelab`).
++- `make cov`: every regression testbench built with `verilator --coverage`, merged, filtered to
++  `rtl/`. Report in `build/cov/`: `summary.md` (line coverage per file), `annotated/` (RTL with
++  hit counts; `%000000` = never exercised), `html/index.html` (needs `lcov`).
++  `MIN_LINE=90 make cov` fails below 90 % line coverage.
++
+ ## Logs
+ 
+ Every `make` task prints its full output live in the terminal **and** writes it to
+diff --git a/flow/cov/run_cov.sh b/flow/cov/run_cov.sh
+new file mode 100755
+index 0000000..e63ae08
+--- /dev/null
++++ b/flow/cov/run_cov.sh
+@@ -0,0 +1,71 @@
++#!/usr/bin/env bash
++# Code coverage of the RTL with Verilator: every testbench of sim/regress.list is built
++# with --coverage (line + toggle), run, and the results are merged into one report.
++#   flow/cov/run_cov.sh
++# Outputs in build/cov/: <tb>.dat, merged.dat, coverage.info (rtl/ only), annotated/ (RTL
++# with hit counts, %000000 = never exercised), html/ (if lcov's genhtml is installed),
++# summary.md. MIN_LINE=<pct> fails the run below that line coverage.
++source "$(dirname "$0")/../common.sh"
++need verilator verilator_coverage
++out="$BUILD/cov"; rm -rf "$out"; mkdir -p "$out"
++objroot="${SCRATCH:-$out}/cov_obj"; mkdir -p "$objroot"    # Verilator's make cannot build under paths with spaces
++fail=0; dats=()
++while read -r tb rest; do
++  [[ -z "$tb" || "$tb" == \#* ]] && continue
++  pattern=$(echo "$rest" | sed -E 's/[[:space:]]+\+.*$//; s/[[:space:]]+$//')
++  plus=$(echo "$rest" | grep -oE '\+[A-Za-z_]+=[^ ]+' || true)
++  c_info "coverage build + run: $tb"
++  # shellcheck disable=SC2086
++  if logged "$out/$tb.log" verilator --binary --timing --coverage -Wno-fatal -Wno-lint -Wno-style \
++        -I"$RTL_DIR" -DTBTOP="$tb" --top-module "$tb" -Mdir "$objroot/$tb" -o "$tb" \
++        "${RTL_FILES[@]}" "verif/tb/$tb.v" &&
++     logged -a "$out/$tb.log" "$objroot/$tb/$tb" "+verilator+coverage+file+$out/$tb.dat" $plus &&
++     grep -qF "$pattern" "$out/$tb.log"; then
++    c_ok "$tb"; dats+=("$out/$tb.dat")
++  else
++    c_fail "$tb (see $out/$tb.log)"; fail=1
++  fi
++done < sim/regress.list
++[ ${#dats[@]} -gt 0 ] || { c_fail "no coverage data"; exit 1; }
++
++verilator_coverage --write "$out/merged.dat" "${dats[@]}"
++verilator_coverage --annotate "$out/annotated" "$out/merged.dat" > "$out/annotate.txt" 2>&1 || true
++verilator_coverage --write-info "$out/all.info" "$out/merged.dat"
++# keep only the design (rtl/), not the testbenches
++python3 - "$out/all.info" "$out/coverage.info" <<'PY'
++import sys
++recs, cur = [], []
++for line in open(sys.argv[1]):
++    cur.append(line)
++    if line.startswith("end_of_record"):
++        recs.append(cur); cur = []
++keep = [r for r in recs if any(l.startswith("SF:") and "/rtl/" in "/" + l[3:].strip().lstrip("./") for l in r)]
++open(sys.argv[2], "w").writelines(l for r in keep for l in r)
++PY
++python3 - "$out/coverage.info" > "$out/summary.md" <<'PY'
++import sys, os
++rows, LF, LH = [], 0, 0
++f = None
++for line in open(sys.argv[1]):
++    if line.startswith("SF:"): f = os.path.basename(line[3:].strip()); lf = lh = 0
++    elif line.startswith("DA:"):
++        lf += 1; lh += int(line.split(",")[1]) > 0
++    elif line.startswith("end_of_record"):
++        rows.append((f, lh, lf)); LF += lf; LH += lh
++print("### RTL code coverage (Verilator, all regression testbenches)\n")
++print("| File | Lines hit | Lines | Coverage |\n|---|---:|---:|---:|")
++for f, lh, lf in sorted(rows):
++    print(f"| `{f}` | {lh} | {lf} | {100*lh/max(lf,1):.1f}% |")
++print(f"| **total** | **{LH}** | **{LF}** | **{100*LH/max(LF,1):.1f}%** |")
++PY
++cat "$out/summary.md"; summary < "$out/summary.md"
++if command -v genhtml >/dev/null 2>&1; then
++  genhtml -q "$out/coverage.info" -o "$out/html" && c_ok "HTML report: $out/html/index.html"
++else
++  c_info "install lcov (sudo apt install lcov) for an HTML report"
++fi
++tot=$(grep -oE '\*\*[0-9.]+%\*\*' "$out/summary.md" | tr -d '*%')
++if [ -n "${MIN_LINE:-}" ] && python3 -c "import sys; sys.exit(not ($tot < $MIN_LINE))"; then
++  c_fail "line coverage $tot% < MIN_LINE=$MIN_LINE%"; fail=1
++fi
++exit $fail
+diff --git a/flow/elab/run_slang.sh b/flow/elab/run_slang.sh
+new file mode 100755
+index 0000000..5ef929b
+--- /dev/null
++++ b/flow/elab/run_slang.sh
+@@ -0,0 +1,34 @@
++#!/usr/bin/env bash
++# Strict SystemVerilog elaboration of both top levels in every supported configuration
++# with slang (the yosys-slang plugin bundled with the OSS CAD Suite). slang is the most
++# complete open-source SV front end: it plays the role of the elaboration step of a
++# commercial simulator (VCS `vcs`, Xcelium `xmelab`), and is stricter than Verilator.
++#   flow/elab/run_slang.sh                  all configurations
++# Logs: build/elab/<top>_<params>.log
++source "$(dirname "$0")/../common.sh"
++need yosys
++yosys -q -m slang -p "help read_slang" > /dev/null 2>&1 ||
++  { c_fail "yosys-slang plugin not found (needs a recent OSS CAD Suite: share/yosys/plugins/slang.so)"; exit 127; }
++out="$BUILD/elab"; mkdir -p "$out"
++configs=(
++  "rs_ssec_decoder    USE_CSE=0"
++  "rs_ssec_decoder    USE_CSE=1"
++  "rs_ssec_decoder_ft USE_CSE=0 ENABLE_CHECK=0"
++  "rs_ssec_decoder_ft USE_CSE=1 ENABLE_CHECK=1"
++  "rs_ssec_decoder_ft USE_CSE=1 ENABLE_CHECK=1 NPOS=19"
++)
++fail=0; rows=""
++for c in "${configs[@]}"; do
++  read -r top params <<<"$c"
++  G=""; for p in $params; do G+=" -G $p"; done
++  tag="${top}_$(echo "$params" | tr ' =' '__')"
++  c_info "slang: $top $params"
++  if logged "$out/$tag.log" yosys -m slang -p "read_slang -I $RTL_DIR --top $top$G ${RTL_FILES[*]}; hierarchy -check -top $top; stat"; then
++    c_ok "$top $params"; rows+="| \`$top\` | \`$params\` | pass |\n"
++  else
++    c_fail "$top $params (see $out/$tag.log)"; grep -E "error|ERROR" "$out/$tag.log" | head -10; fail=1
++    rows+="| \`$top\` | \`$params\` | **fail** |\n"
++  fi
++done
++printf "### Elaboration (slang)\n\n| Top | Parameters | Result |\n|---|---|---|\n$rows\n" | summary
++exit $fail

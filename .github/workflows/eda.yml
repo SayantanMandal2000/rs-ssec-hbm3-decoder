@@ -45,6 +45,50 @@ jobs:
           name: logs-lint
           path: logs/ci/
 
+  elab:
+    name: Elaboration (slang)
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: make elab
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-elab
+          path: logs/ci/
+
+  coverage:
+    name: Code coverage (Verilator)
+    runs-on: ubuntu-24.04
+    continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: sudo apt-get update && sudo apt-get install -y lcov
+      - run: make cov
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: |
+            build/cov/summary.md
+            build/cov/coverage.info
+            build/cov/html/
+            build/cov/annotated/
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-coverage
+          path: logs/ci/
+
   verible:
     name: Verible lint
     runs-on: ubuntu-24.04
