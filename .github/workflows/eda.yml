@@ -175,21 +175,34 @@ jobs:
     name: Formal equivalence of Mod 1 (${{ matrix.check }})
     runs-on: ubuntu-24.04
     continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
-    timeout-minutes: 90
+    # ABC iprove normally finishes in minutes; the budget also covers the automatic
+    # fallback to Yosys SAT (each engine gets the per-check limit in run_equiv.sh)
+    timeout-minutes: 150
     strategy:
       fail-fast: false
-      matrix:   # one job per proof, in parallel; evg19 alone can take most of an hour
+      matrix:   # one job per proof, in parallel
         check: [bank17, bank19, evg17, evg19, dec]
     steps:
       - uses: actions/checkout@v4
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tool versions
+        run: |
+          yosys -V
+          command -v yosys-abc && yosys-abc -c "version" || echo "yosys-abc missing: run_equiv.sh will use Yosys SAT"
       - run: make equiv
-        env: { CHECKS: "${{ matrix.check }}" }
+        env:
+          CHECKS: ${{ matrix.check }}
+          ENGINE: auto          # ABC iprove, Yosys SAT fallback if ABC errors or gives up
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "equiv-${{ matrix.check }}", path: build/equiv/ }
+        with:
+          name: equiv-${{ matrix.check }}
+          path: |
+            build/equiv/*.log
+            build/equiv/*.ys
+            build/equiv/*.aig
       - name: Upload task logs
         if: always()
         uses: actions/upload-artifact@v4
