@@ -20,8 +20,9 @@ for c in "${configs[@]}"; do
   tag="${top}_$(echo "$params" | tr -d ' -' | tr '=' '_' )"
   log="$out/$tag.log"
   # shellcheck disable=SC2086
-  if verilator --lint-only -Wall "${fatal[@]}" -I"$RTL_DIR" --top-module "$top" $params \
-       "$ROOT/flow/lint/verilator.vlt" "${RTL_FILES[@]}" > "$log" 2>&1; then
+  c_info "verilator --lint-only -Wall --top-module $top $params"
+  if logged "$log" verilator --lint-only -Wall "${fatal[@]}" -I"$RTL_DIR" --top-module "$top" $params \
+       "$ROOT/flow/lint/verilator.vlt" "${RTL_FILES[@]}"; then
     n=$(grep -c '%Warning' "$log" || true); c_ok "$top $params  ($n warnings)"; rows+="| \`$top\` | \`$params\` | pass | $n |\n"
   else
     c_fail "$top $params  (see $log)"; grep -E '%(Error|Warning)' "$log" | head -20; fail=1; rows+="| \`$top\` | \`$params\` | **fail** | $(grep -c '%' "$log" || true) |\n"

@@ -1,0 +1,70 @@
+diff --git a/.github/workflows/eda.yml b/.github/workflows/eda.yml
+index e1447c9..178aa17 100644
+--- a/.github/workflows/eda.yml
++++ b/.github/workflows/eda.yml
+@@ -103,19 +103,24 @@ jobs:
+             build/synth/yosys/*/yosys.log
+ 
+   equiv:
+-    name: Formal equivalence of Mod 1
++    name: Formal equivalence of Mod 1 (${{ matrix.check }})
+     runs-on: ubuntu-24.04
+     continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
+-    timeout-minutes: 60
++    timeout-minutes: 90
++    strategy:
++      fail-fast: false
++      matrix:   # one job per proof, in parallel; evg19 alone can take most of an hour
++        check: [bank17, bank19, evg17, evg19, dec]
+     steps:
+       - uses: actions/checkout@v4
+       - uses: YosysHQ/setup-oss-cad-suite@v3
+         with:
+           github-token: ${{ secrets.GITHUB_TOKEN }}
+       - run: flow/equiv/run_equiv.sh
++        env: { CHECKS: "${{ matrix.check }}" }
+       - if: always()
+         uses: actions/upload-artifact@v4
+-        with: { name: equiv, path: build/equiv/ }
++        with: { name: "equiv-${{ matrix.check }}", path: build/equiv/ }
+ 
+   formal:
+     name: Formal (${{ matrix.task }})
+diff --git a/flow/equiv/run_equiv.sh b/flow/equiv/run_equiv.sh
+index 0b44151..9d8a018 100755
+--- a/flow/equiv/run_equiv.sh
++++ b/flow/equiv/run_equiv.sh
+@@ -13,6 +13,10 @@ CHECKS="${CHECKS:-bank17 bank19 evg17 evg19 dec}"
+ declare -A TOP=( [bank17]="miter_cse_bank -chparam NPOS 17" [bank19]="miter_cse_bank -chparam NPOS 19"
+                  [evg17]="miter_err_vec_gen -chparam NPOS 17" [evg19]="miter_err_vec_gen -chparam NPOS 19"
+                  [dec]="miter_decoder" )
++# SAT time limit per check (s). evg19 is the hardest (19 searched positions over 2^32
++# syndromes); it needs ~10-20 min on a laptop, so it gets a longer default.
++# SAT_TIMEOUT=<s> overrides all of them.
++declare -A LIMIT=( [bank17]=600 [bank19]=600 [evg17]=1200 [evg19]=3600 [dec]=1200 )
+ fail=0; rows=""
+ for c in $CHECKS; do
+   read -r top chp <<<"${TOP[$c]}"
+@@ -22,14 +26,19 @@ hierarchy -check -top $top $chp
+ proc
+ flatten
+ opt -full
+-sat -verify -prove ok 1 -timeout ${SAT_TIMEOUT:-600} -show-ports
++sat -verify -prove ok 1 -timeout ${SAT_TIMEOUT:-${LIMIT[$c]}} -show-ports
+ YS
+   t0=$(date +%s)
+   if yosys -q -l "$out/$c.log" -s "$out/$c.ys" > /dev/null 2>&1 && grep -q "SUCCESS" "$out/$c.log"; then
+     c_ok "$c: equivalent ($(( $(date +%s) - t0 ))s)"; rows+="| \`$c\` | proven equivalent | $(( $(date +%s) - t0 ))s |\n"
+   else
+-    c_fail "$c (see $out/$c.log)"; grep -E "FAIL|ERROR|Timeout|counter" "$out/$c.log" | head -10
+-    fail=1; rows+="| \`$c\` | **not proven** | $(( $(date +%s) - t0 ))s |\n"
++    if grep -qi "time out\|timeout" "$out/$c.log"; then
++      why="timed out after ${SAT_TIMEOUT:-${LIMIT[$c]}}s (inconclusive, NOT a mismatch; retry: SAT_TIMEOUT=7200 CHECKS=$c make equiv)"
++    else
++      why="counterexample or error"
++    fi
++    c_fail "$c: $why (see $out/$c.log)"; grep -E "FAIL|ERROR|counter" "$out/$c.log" | head -10
++    fail=1; rows+="| \`$c\` | **not proven**: $why | $(( $(date +%s) - t0 ))s |\n"
+   fi
+ done
+ printf "### Formal equivalence (Yosys SAT)\n\n| Check | Result | Time |\n|---|---|---:|\n$rows\n" | summary

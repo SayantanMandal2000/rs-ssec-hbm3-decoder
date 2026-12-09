@@ -9,6 +9,15 @@
 # Logs and waveforms: build/sim/<tool>/<tb>.{log,fst}. Exit code = number of failing testbenches.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+# VERBOSE=1 (default): tool output live in the terminal and in build/sim/<tool>/<tb>.log
+VERBOSE="${VERBOSE:-1}"
+logged() {
+  local mode=""; [ "$1" = "-a" ] && { mode="-a"; shift; }
+  local log="$1"; shift
+  if [ "$VERBOSE" = 1 ]; then "$@" 2>&1 | tee $mode "$log" | sed 's/^/    | /'; return "${PIPESTATUS[0]}"
+  elif [ -n "$mode" ]; then "$@" >> "$log" 2>&1
+  else "$@" > "$log" 2>&1; fi
+}
 tool=iverilog; sva=0; waves=0
 while [[ "${1:-}" == -* ]]; do
   case $1 in
@@ -22,6 +31,14 @@ done
 [[ $sva == 1 && $tool != xsim ]] && { echo "--sva needs -t xsim (concurrent SVA); open-source property checks: make formal"; exit 2; }
 only="${1:-}"
 out=build/sim/$tool; mkdir -p "$out"
+# Verilator's generated Makefile refuses a directory path with spaces (GNU Make limit),
+# e.g. a clone under "/mnt/d/My Classes/...". Then keep only its C++ objects outside.
+objroot=$out
+if [[ $tool == verilator && "$PWD" == *" "* ]]; then
+  objroot="${XDG_CACHE_HOME:-$HOME/.cache}/rs-ssec/verilator/$(pwd | cksum | cut -d' ' -f1)"
+  mkdir -p "$objroot"
+  echo "note: repo path has spaces; Verilator objects go to $objroot"
+fi
 rtl=$(grep -vE '^\s*(//|\+incdir|$)' rtl/rtl.f | xargs)
 fail=0; n=0; rows=""
 while read -r tb rest; do
@@ -30,24 +47,25 @@ while read -r tb rest; do
   pattern=$(echo "$rest" | sed -E 's/[[:space:]]+\+.*$//; s/[[:space:]]+$//')
   plus=$(echo "$rest" | grep -oE '\+[A-Za-z_]+=[^ ]+' || true)
   log=$out/$tb.log; n=$((n+1)); t0=$(date +%s)
+  echo "RUN   $tb  ($tool)"
   top=$tb; extra=""; wplus=""
   if [[ $waves == 1 ]]; then top=tb_waves; extra="verif/tb/tb_waves.v"; wplus="+dumpfile=$out/$tb.fst"; fi
   case $tool in
     iverilog)
-      iverilog -g2005 -Wall -I rtl -DTBTOP="$tb" -s "$top" -o "$out/$tb.vvp" $rtl "verif/tb/$tb.v" $extra > "$log" 2>&1 &&
-      vvp -n "$out/$tb.vvp" $([[ $waves == 1 ]] && echo -fst) $plus $wplus >> "$log" 2>&1 ;;
+      logged "$log" iverilog -g2005 -Wall -I rtl -DTBTOP="$tb" -s "$top" -o "$out/$tb.vvp" $rtl "verif/tb/$tb.v" $extra &&
+      logged -a "$log" vvp -n "$out/$tb.vvp" $([[ $waves == 1 ]] && echo -fst) $plus $wplus ;;
     verilator)
-      verilator --binary --timing -j 0 -Wno-fatal -Wno-lint -Wno-style -O2 \
+      logged "$log" verilator --binary --timing -j 0 -Wno-fatal -Wno-lint -Wno-style -O2 \
         $([[ $waves == 1 ]] && echo --trace-fst) -Irtl -DTBTOP="$tb" --top-module "$top" \
-        -Mdir "$out/$tb.obj" -o "$tb" $rtl "verif/tb/$tb.v" $extra > "$log" 2>&1 &&
-      "$out/$tb.obj/$tb" $plus $wplus >> "$log" 2>&1 ;;
+        -Mdir "$objroot/$tb.obj" -o "$tb" $rtl "verif/tb/$tb.v" $extra &&
+      logged -a "$log" "$objroot/$tb.obj/$tb" $plus $wplus ;;
     xsim)
       ( cd "$out" &&
         xvlog -i ../../../rtl $(for f in $rtl; do echo ../../../$f; done) ../../../verif/tb/$tb.v &&
         if [[ $sva == 1 ]]; then xvlog -sv -i ../../../rtl ../../../verif/sva/*.sv && tops="$tb rs_ssec_sva_bind"; else tops=$tb; fi &&
         xelab -debug typical -s "${tb}_snap" $tops &&
         xsim "${tb}_snap" -R $(for p in $plus; do echo -testplusarg "${p#+}" | sed 's#=verif/tb/#=../../../verif/tb/#'; done)
-      ) > "$log" 2>&1 ;;
+      ) 2>&1 | tee "$log" | { if [ "$VERBOSE" = 1 ]; then sed 's/^/    | /'; else cat > /dev/null; fi; } ;;
     *) echo "unknown tool $tool (iverilog | verilator | xsim)"; exit 2 ;;
   esac
   dt=$(( $(date +%s) - t0 ))

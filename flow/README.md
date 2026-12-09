@@ -65,3 +65,22 @@ flow/
 These scripts were written and dry-run against stub tools (argument passing, file lists, report parsing,
 CI summaries). Their first real run happens in CI. Until all jobs are green, the EDA workflow is advisory;
 set the repository variable `EDA_BLOCKING=true` to make it blocking.
+
+## Logs
+
+Every `make` task prints its full output live in the terminal **and** writes it to
+`logs/<RUN_ID>/` (git-ignored, never committed):
+
+```
+logs/latest -> 20261209-091500/
+    index.tsv              task, PASS/FAIL, exit code, seconds, log file
+    lint.log               everything the task printed, with header (command, commit, time) and footer (exit code, duration)
+    lint/build/lint/...    copies of the per-tool logs the task wrote (one per testbench / variant / proof / sby task)
+    sim.log  sim/...  synth-yosys.log  equiv.log  formal.log  ...
+```
+
+One `make` command is one run, so `make oss` collects all its tasks in one folder and ends
+with a PASS/FAIL table. `make logs` shows that table for the newest run.
+`VERBOSE=0` shows only the pass/fail lines on screen (the logs stay complete); `NO_LOG=1`
+skips the log files. In CI the same targets run, the output appears in the job log, and
+`logs/ci/` is uploaded as a `logs-<job>` artifact on every run, pass or fail.

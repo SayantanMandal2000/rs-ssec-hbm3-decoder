@@ -1,0 +1,30 @@
+diff --git a/sim/run.sh b/sim/run.sh
+index 779ccc9..1e746d8 100755
+--- a/sim/run.sh
++++ b/sim/run.sh
+@@ -22,6 +22,14 @@ done
+ [[ $sva == 1 && $tool != xsim ]] && { echo "--sva needs -t xsim (concurrent SVA); open-source property checks: make formal"; exit 2; }
+ only="${1:-}"
+ out=build/sim/$tool; mkdir -p "$out"
++# Verilator's generated Makefile refuses a directory path with spaces (GNU Make limit),
++# e.g. a clone under "/mnt/d/My Classes/...". Then keep only its C++ objects outside.
++objroot=$out
++if [[ $tool == verilator && "$PWD" == *" "* ]]; then
++  objroot="${XDG_CACHE_HOME:-$HOME/.cache}/rs-ssec/verilator/$(pwd | cksum | cut -d' ' -f1)"
++  mkdir -p "$objroot"
++  echo "note: repo path has spaces; Verilator objects go to $objroot"
++fi
+ rtl=$(grep -vE '^\s*(//|\+incdir|$)' rtl/rtl.f | xargs)
+ fail=0; n=0; rows=""
+ while read -r tb rest; do
+@@ -39,8 +47,8 @@ while read -r tb rest; do
+     verilator)
+       verilator --binary --timing -j 0 -Wno-fatal -Wno-lint -Wno-style -O2 \
+         $([[ $waves == 1 ]] && echo --trace-fst) -Irtl -DTBTOP="$tb" --top-module "$top" \
+-        -Mdir "$out/$tb.obj" -o "$tb" $rtl "verif/tb/$tb.v" $extra > "$log" 2>&1 &&
+-      "$out/$tb.obj/$tb" $plus $wplus >> "$log" 2>&1 ;;
++        -Mdir "$objroot/$tb.obj" -o "$tb" $rtl "verif/tb/$tb.v" $extra > "$log" 2>&1 &&
++      "$objroot/$tb.obj/$tb" $plus $wplus >> "$log" 2>&1 ;;
+     xsim)
+       ( cd "$out" &&
+         xvlog -i ../../../rtl $(for f in $rtl; do echo ../../../$f; done) ../../../verif/tb/$tb.v &&

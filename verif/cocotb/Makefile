@@ -3,7 +3,9 @@
 #   make ENABLE_CHECK=0 USE_CSE=0   paper-like reference configuration
 #   make SIM=verilator           Verilator 5.x
 #   make WORDS=20000 SEED=7      longer / different random run
-REPO          := $(abspath ../..)
+# Relative on purpose: Make splits paths at spaces, so an absolute path would break a
+# clone under e.g. "/mnt/d/My Classes/...". The simulator runs from this directory.
+REPO          := ../..
 SIM          ?= icarus
 TOPLEVEL_LANG = verilog
 USE_CSE      ?= 1
@@ -19,6 +21,13 @@ MODULE              = test_rs_ssec_decoder_ft
 COCOTB_TOPLEVEL     = $(TOPLEVEL)
 COCOTB_TEST_MODULES = $(MODULE)
 
+# Prefer the distro Icarus (apt install iverilog). The OSS CAD Suite's vvp runs with its
+# own bundled libraries (e.g. an older libexpat), so it cannot load the system libpython
+# that cocotb embeds: "libpython3.x.so: undefined symbol XML_SetHashSalt16Bytes".
+ifneq ($(wildcard /usr/bin/iverilog),)
+  ICARUS_BIN_DIR ?= /usr/bin
+endif
+
 ifeq ($(SIM),icarus)
   COMPILE_ARGS += -I$(REPO)/rtl -Prs_ssec_decoder_ft.USE_CSE=$(USE_CSE) \
                   -Prs_ssec_decoder_ft.ENABLE_CHECK=$(ENABLE_CHECK) -Prs_ssec_decoder_ft.NPOS=$(NPOS)
@@ -32,10 +41,19 @@ endif
 # run the second configuration on the first one's netlist (the Python model would then
 # disagree with the RTL on every retried word).
 CFG               := cse$(USE_CSE)_chk$(ENABLE_CHECK)_n$(NPOS)
+# ...and per simulator build: a .vvp from one Icarus version cannot run on another
+# ("VVP input file 14.0 can not be run with run time version 12.0").
+ifeq ($(SIM),icarus)
+  CFG             := $(CFG)_iv$(shell "$(or $(ICARUS_BIN_DIR),$(patsubst %/,%,$(dir $(shell command -v iverilog))))/iverilog" -V 2>/dev/null | head -1 | cksum | cut -c1-6)
+endif
 SIM_BUILD          = sim_build/$(SIM)_$(CFG)
+# repo path with spaces: keep the build directory outside it (space-free) as well
+ifneq ($(word 2,$(CURDIR)),)
+  SIM_BUILD        = $(HOME)/.cache/rs-ssec/cocotb/$(shell printf '%s' "$(CURDIR)" | cksum | cut -d' ' -f1)/$(SIM)_$(CFG)
+endif
 COCOTB_RESULTS_FILE = results_$(SIM)_$(CFG).xml
 
 export ENABLE_CHECK NPOS WORDS SEED COCOTB_RESULTS_FILE
-export PYTHONPATH := $(REPO)/model:$(PYTHONPATH)
+export PYTHONPATH := $(CURDIR)/$(REPO)/model:$(PYTHONPATH)
 
 include $(shell cocotb-config --makefiles)/Makefile.sim

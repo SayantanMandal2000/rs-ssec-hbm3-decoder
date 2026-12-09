@@ -1,0 +1,18 @@
+diff --git a/verif/cocotb/Makefile b/verif/cocotb/Makefile
+index 7c763dd..ea27a2f 100644
+--- a/verif/cocotb/Makefile
++++ b/verif/cocotb/Makefile
+@@ -21,6 +21,13 @@ MODULE              = test_rs_ssec_decoder_ft
+ COCOTB_TOPLEVEL     = $(TOPLEVEL)
+ COCOTB_TEST_MODULES = $(MODULE)
+ 
++# Prefer the distro Icarus (apt install iverilog). The OSS CAD Suite's vvp runs with its
++# own bundled libraries (e.g. an older libexpat), so it cannot load the system libpython
++# that cocotb embeds: "libpython3.x.so: undefined symbol XML_SetHashSalt16Bytes".
++ifneq ($(wildcard /usr/bin/iverilog),)
++  ICARUS_BIN_DIR ?= /usr/bin
++endif
++
+ ifeq ($(SIM),icarus)
+   COMPILE_ARGS += -I$(REPO)/rtl -Prs_ssec_decoder_ft.USE_CSE=$(USE_CSE) \
+                   -Prs_ssec_decoder_ft.ENABLE_CHECK=$(ENABLE_CHECK) -Prs_ssec_decoder_ft.NPOS=$(NPOS)

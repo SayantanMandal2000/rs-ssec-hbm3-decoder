@@ -1,0 +1,71 @@
+diff --git a/flow/common.sh b/flow/common.sh
+index 411d883..7a7b923 100644
+--- a/flow/common.sh
++++ b/flow/common.sh
+@@ -2,10 +2,20 @@
+ # Shared helpers for the open-source EDA flow. Source from scripts in flow/.
+ set -euo pipefail
+ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+-BUILD="${BUILD:-$ROOT/build}"
+-RTL_DIR="$ROOT/rtl"
++# Every flow script runs from the repo root and writes repo-relative paths into the
++# Yosys / SBY scripts it generates, so a clone under a path with spaces
++# (e.g. "/mnt/d/My Classes/...") still works: those script languages split on spaces.
++cd "$ROOT"
++BUILD="${BUILD:-build}"
++RTL_DIR="rtl"
+ # RTL files in compile order, read from rtl/rtl.f (comments and +incdir skipped)
+-mapfile -t RTL_FILES < <(grep -vE '^\s*(//|\+incdir|$)' "$ROOT/rtl/rtl.f" | sed "s#^#$ROOT/#")
++mapfile -t RTL_FILES < <(grep -vE '^\s*(//|\+incdir|$)' rtl/rtl.f)
++# Tools that need absolute paths (SymbiYosys work dirs) get a space-free alias of the repo.
++SCRATCH=""
++if [[ "$ROOT" == *" "* ]]; then
++  SCRATCH="${XDG_CACHE_HOME:-$HOME/.cache}/rs-ssec/$(printf '%s' "$ROOT" | cksum | cut -d' ' -f1)"
++  mkdir -p "$SCRATCH" && ln -sfn "$ROOT" "$SCRATCH/src"
++fi
+ 
+ c_info() { printf '\033[1;34m[%s]\033[0m %s\n' "$(basename "$0" .sh)" "$*"; }
+ c_ok()   { printf '\033[1;32m[ OK ]\033[0m %s\n' "$*"; }
+diff --git a/flow/equiv/run_equiv.sh b/flow/equiv/run_equiv.sh
+index d4cce02..0b44151 100755
+--- a/flow/equiv/run_equiv.sh
++++ b/flow/equiv/run_equiv.sh
+@@ -17,7 +17,7 @@ fail=0; rows=""
+ for c in $CHECKS; do
+   read -r top chp <<<"${TOP[$c]}"
+   cat > "$out/$c.ys" <<YS
+-read_verilog -I$RTL_DIR ${RTL_FILES[*]} $ROOT/flow/equiv/equiv_miters.v
++read_verilog -I$RTL_DIR ${RTL_FILES[*]} flow/equiv/equiv_miters.v
+ hierarchy -check -top $top $chp
+ proc
+ flatten
+diff --git a/flow/formal/run_sby.sh b/flow/formal/run_sby.sh
+index 3e794c7..6e502ae 100755
+--- a/flow/formal/run_sby.sh
++++ b/flow/formal/run_sby.sh
+@@ -5,10 +5,14 @@
+ # Work directories: build/formal/rs_ssec_ft_<task>/  (counterexample traces: engine_0/trace*.vcd)
+ source "$(dirname "$0")/../common.sh"
+ need sby yosys yices-smt2
+-out="$BUILD/formal"; mkdir -p "$out"
+-cp "$ROOT/flow/formal/rs_ssec_ft.sby" "$out/"
+-# keep the relative [files] paths valid from build/formal
+-sed -i "s#^\.\./\.\./#$ROOT/#" "$out/rs_ssec_ft.sby"
++mkdir -p "$BUILD/formal"; logs="$(cd "$BUILD/formal" && pwd)"
++# SBY needs a work dir and source paths without spaces: use the alias from common.sh if needed
++if [ -n "$SCRATCH" ]; then out="$SCRATCH/formal"; src="$SCRATCH/src"; else out="$logs"; src="$ROOT"; fi
++mkdir -p "$out"
++cp flow/formal/rs_ssec_ft.sby "$out/"
++# point the [files] paths (written relative to build/formal) at the repo
++sed -i "s#^\.\./\.\./#$src/#" "$out/rs_ssec_ft.sby"
++[ -n "$SCRATCH" ] && c_info "repo path has spaces; SBY work dirs in $out (logs copied to $logs)"
+ cd "$out"
+ tasks=("$@"); [ ${#tasks[@]} -eq 0 ] && tasks=(protocol protocol_ref protocol_19 data cover)
+ fail=0; rows=""
+@@ -21,5 +25,6 @@ for t in "${tasks[@]}"; do
+   fi
+   rows+="| \`$t\` | $st | $(( $(date +%s) - t0 ))s |\n"
+ done
++[ "$out" != "$logs" ] && cp sby_*.log "$logs/"
+ printf "### Formal (SymbiYosys)\n\n| Task | Result | Time |\n|---|---|---:|\n$rows\n" | summary
+ exit $fail

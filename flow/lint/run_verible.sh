@@ -8,7 +8,8 @@ for f in "$ROOT"/rtl/*.v "$ROOT"/verif/sva/*.sv "$ROOT"/verif/formal/*.sv; do
   [ -f "$f" ] && files+=("$f")
 done
 log="$BUILD/lint/verible.log"; mkdir -p "$(dirname "$log")"
-if verible-verilog-lint --rules_config="$ROOT/flow/lint/verible.rules" "${files[@]}" > "$log" 2>&1; then
+c_info "verible-verilog-lint on ${#files[@]} files"
+if logged "$log" verible-verilog-lint --rules_config="$ROOT/flow/lint/verible.rules" "${files[@]}"; then
   c_ok "verible: ${#files[@]} files clean"; echo "### Verible lint: ${#files[@]} files clean" | summary
 else
   n=$(wc -l < "$log"); c_fail "verible: $n findings (see $log)"; head -40 "$log"

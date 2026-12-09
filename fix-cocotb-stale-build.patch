@@ -1,0 +1,27 @@
+diff --git a/Makefile b/Makefile
+index 071b697..6ae2da4 100644
+--- a/Makefile
++++ b/Makefile
+@@ -121,5 +121,5 @@ docker:            ## build the toolchain image (OSS CAD Suite: Yosys, SBY, Veri
+ 
+ clean:             ## remove build outputs
+ 	rm -rf build .pytest_cache syn/vivado/reports .Xil *.jou *.log experiments/results/*_quick flow/openlane/runs
+-	rm -rf verif/cocotb/sim_build verif/cocotb/results*.xml
++	rm -rf verif/cocotb/sim_build verif/cocotb/results*.xml $(HOME)/.cache/rs-ssec
+ 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
+diff --git a/verif/cocotb/Makefile b/verif/cocotb/Makefile
+index ea27a2f..6831ed0 100644
+--- a/verif/cocotb/Makefile
++++ b/verif/cocotb/Makefile
+@@ -41,6 +41,11 @@ endif
+ # run the second configuration on the first one's netlist (the Python model would then
+ # disagree with the RTL on every retried word).
+ CFG               := cse$(USE_CSE)_chk$(ENABLE_CHECK)_n$(NPOS)
++# ...and per simulator build: a .vvp from one Icarus version cannot run on another
++# ("VVP input file 14.0 can not be run with run time version 12.0").
++ifeq ($(SIM),icarus)
++  CFG             := $(CFG)_iv$(shell "$(or $(ICARUS_BIN_DIR),$(patsubst %/,%,$(dir $(shell command -v iverilog))))/iverilog" -V 2>/dev/null | head -1 | cksum | cut -c1-6)
++endif
+ SIM_BUILD          = sim_build/$(SIM)_$(CFG)
+ # repo path with spaces: keep the build directory outside it (space-free) as well
+ ifneq ($(word 2,$(CURDIR)),)

@@ -23,7 +23,7 @@ while read -r name top params; do
   [[ -z "$name" || "$name" == \#* ]] && continue
   nl="$out/$name/netlist_lib.v"; [ -f "$nl" ] || continue
   seq=0; [[ $top == rs_ssec_decoder_ft ]] && seq=1
-  NETLIST="$nl" TOP="$top" SEQ=$seq sta -no_splash -exit "$ROOT/flow/sky130/sta.tcl" > "$out/$name/sta.log" 2>&1 || true
+  NETLIST="$nl" TOP="$top" SEQ=$seq logged "$out/$name/sta.log" sta -no_splash -exit "$ROOT/flow/sky130/sta.tcl" || true
   wns=$(grep -oE 'wns[^0-9-]*-?[0-9.]+' "$out/$name/sta.log" | grep -oE -- '-?[0-9.]+$' | head -1)
   arr=$(grep -E 'data arrival time' "$out/$name/sta.log" | head -1 | awk '{print $1}')
   c_ok "$name: data arrival ${arr:-?} ns, WNS ${wns:-?} ns @ ${PERIOD_NS} ns"

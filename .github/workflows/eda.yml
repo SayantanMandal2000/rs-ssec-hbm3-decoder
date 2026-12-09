@@ -21,6 +21,7 @@ concurrency:
 
 env:
   FORCE_COLOR: "1"
+  RUN_ID: ci        # every `make` task logs to logs/ci/ (uploaded as "logs-*", never committed)
 
 jobs:
   lint:
@@ -33,10 +34,16 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: verilator --version
-      - run: flow/lint/run_verilator_lint.sh
+      - run: make lint
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: lint-verilator, path: build/lint/ }
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-lint
+          path: logs/ci/
 
   verible:
     name: Verible lint
@@ -52,7 +59,13 @@ jobs:
                 | python3 -c "import json,sys; print(next(a['browser_download_url'] for a in json.load(sys.stdin)['assets'] if a['name'].endswith('linux-static-x86_64.tar.gz')))")
           curl -fsSL "$url" | tar xz -C /opt
           dirname "$(ls /opt/verible-*/bin/verible-verilog-lint)" >> "$GITHUB_PATH"
-      - run: flow/lint/run_verible.sh
+      - run: make lint-verible
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-verible
+          path: logs/ci/
 
   sim:
     name: Simulation (${{ matrix.simulator }})
@@ -67,10 +80,10 @@ jobs:
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - run: sim/run.sh -t ${{ matrix.simulator }}
+      - run: make ${{ matrix.simulator == 'iverilog' && 'sim' || 'sim-verilator' }}
       - name: Waveform of the fault-injection test
         if: always()
-        run: sim/run.sh --waves -t ${{ matrix.simulator }} tb_rs_ssec_decoder_ft || true
+        run: make waves SIM=${{ matrix.simulator }} TB=tb_rs_ssec_decoder_ft || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -78,6 +91,12 @@ jobs:
           path: |
             build/sim/${{ matrix.simulator }}/*.log
             build/sim/${{ matrix.simulator }}/*.fst
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-sim-${{ matrix.simulator }}
+          path: logs/ci/
 
   synth:
     name: Yosys synthesis (generic + sky130)
@@ -89,9 +108,9 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Generic gates
-        run: flow/synth/run_yosys.sh
+        run: make synth-yosys
       - name: SkyWater 130 nm cells (area; timing needs OpenSTA)
-        run: flow/sky130/run_sky130.sh
+        run: make sky130
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -101,21 +120,38 @@ jobs:
             build/synth/yosys/*/stat*.txt
             build/synth/yosys/*/ltp.txt
             build/synth/yosys/*/yosys.log
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-synth
+          path: logs/ci/
 
   equiv:
-    name: Formal equivalence of Mod 1
+    name: Formal equivalence of Mod 1 (${{ matrix.check }})
     runs-on: ubuntu-24.04
     continue-on-error: ${{ vars.EDA_BLOCKING != 'true' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:   # one job per proof, in parallel; evg19 alone can take most of an hour
+        check: [bank17, bank19, evg17, evg19, dec]
     steps:
       - uses: actions/checkout@v4
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - run: flow/equiv/run_equiv.sh
+      - run: make equiv
+        env: { CHECKS: "${{ matrix.check }}" }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: equiv, path: build/equiv/ }
+        with: { name: "equiv-${{ matrix.check }}", path: build/equiv/ }
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-equiv-${{ matrix.check }}
+          path: logs/ci/
 
   formal:
     name: Formal (${{ matrix.task }})
@@ -131,7 +167,7 @@ jobs:
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - run: flow/formal/run_sby.sh ${{ matrix.task }}
+      - run: make formal TASKS=${{ matrix.task }}
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -140,3 +176,9 @@ jobs:
             build/formal/*.log
             build/formal/rs_ssec_ft_${{ matrix.task }}/logfile.txt
             build/formal/rs_ssec_ft_${{ matrix.task }}/engine_*/*.vcd
+      - name: Upload task logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-formal-${{ matrix.task }}
+          path: logs/ci/

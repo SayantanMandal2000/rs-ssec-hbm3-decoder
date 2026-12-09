@@ -43,7 +43,7 @@ while read -r name top params; do
     fi
   } > "$d/synth.ys"
   c_info "$name: $top $params"
-  if yosys -q -l "$d/yosys.log" -s "$d/synth.ys" > /dev/null 2>&1; then
+  if yosys $YQ -l "$d/yosys.log" -s "$d/synth.ys" 2>&1 | { if [ "$VERBOSE" = 1 ]; then sed 's/^/    | /'; else cat > /dev/null; fi; }; then
     c_ok "$name"
   else
     c_fail "$name (see $d/yosys.log)"; tail -20 "$d/yosys.log"; fail=1

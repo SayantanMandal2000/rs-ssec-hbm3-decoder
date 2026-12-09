@@ -1,5 +1,7 @@
 # build outputs
 build/
+# task logs (scripts/logrun.sh); CI uploads them as artifacts, never commits them
+logs/
 syn/vivado/reports/
 *.vvp
 # Vivado / xsim
