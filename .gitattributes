@@ -10,3 +10,5 @@ results/*.csv                linguist-generated=true
 docs/figures/*.svg           linguist-generated=true
 experiments/results/**       linguist-generated=true
 docs/figures/experiments/*.svg linguist-generated=true
+# change-history patches: kept byte-exact, counted as documentation
+supplements/**/*.patch -text linguist-documentation=true

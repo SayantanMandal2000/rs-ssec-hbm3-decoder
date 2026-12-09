@@ -90,6 +90,7 @@ rs-ssec-hbm3-decoder/
 ├── sim/                          regression runner (Icarus / Verilator / xsim / xsim+SVA, FST waves), Vivado project
 ├── syn/vivado/                   out-of-context synthesis of the four variants
 ├── results/                      584-word per-vector CSV and summary
+├── supplements/                  change history as numbered, explained patches (v1.1.0 → green open-source flow)
 ├── docs/
 │   ├── theory.md                 lemmas, theorems and proofs
 │   ├── ip-datasheet.md           interface, timing, integration checklist

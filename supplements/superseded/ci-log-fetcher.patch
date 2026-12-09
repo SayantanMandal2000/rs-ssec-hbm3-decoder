@@ -1,0 +1,120 @@
+diff --git a/.gitignore b/.gitignore
+index 8be88bd..0f2e02a 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -30,3 +30,6 @@ flow/openlane/runs/
+ *.vcd
+ # experiment smoke runs
+ experiments/results/*_quick/
++
++# downloaded CI logs (scripts/fetch_ci_logs.sh)
++ci-logs/
+diff --git a/Makefile b/Makefile
+index 326e9ca..685f76a 100644
+--- a/Makefile
++++ b/Makefile
+@@ -6,7 +6,7 @@ RTL     := $(shell grep -v '^\s*//' rtl/rtl.f | grep -v '^+incdir')
+ IMAGE   ?= rs-ssec-dev
+ 
+ .PHONY: help install test test-all lint lint-verible lint-py fmt gen sim sim-verilator sim-xsim sim-sva waves cocotb \
+-        synth-yosys sky130 formal equiv oss openlane experiments experiments-quick plots results reproduce synth \
++        ci-logs synth-yosys sky130 formal equiv oss openlane experiments experiments-quick plots results reproduce synth \
+         project figures docker clean
+ 
+ help:              ## show this help
+@@ -60,6 +60,9 @@ cocotb:            ## constrained-random cocotb bench vs the model (proposed + r
+ 	$(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus)
+ 	$(MAKE) -C verif/cocotb SIM=$(or $(SIM),icarus) USE_CSE=0 ENABLE_CHECK=0 WORDS=1000
+ 
++ci-logs:           ## download full GitHub Actions logs + artifacts of the latest runs -> ci-logs/ (needs GITHUB_TOKEN)
++	scripts/fetch_ci_logs.sh $(if $(BRANCH),-b $(BRANCH))
++
+ synth-yosys:       ## open-source synthesis of the four variants (Yosys + ABC) -> build/synth/yosys/summary.md
+ 	flow/synth/run_yosys.sh
+ 
+diff --git a/scripts/fetch_ci_logs.sh b/scripts/fetch_ci_logs.sh
+new file mode 100755
+index 0000000..cbd679a
+--- /dev/null
++++ b/scripts/fetch_ci_logs.sh
+@@ -0,0 +1,80 @@
++#!/usr/bin/env bash
++# Download the full GitHub Actions logs AND artifacts of the latest CI runs, one folder per
++# job, so every test's complete log can be read and grepped locally. Needs curl, unzip,
++# python3 and a GitHub token (fine-grained, this repo, "Actions: Read-only").
++#
++#   export GITHUB_TOKEN=github_pat_...            (or save it in ~/.config/rs-ssec/token)
++#   scripts/fetch_ci_logs.sh                      latest run of every workflow on the current branch
++#   scripts/fetch_ci_logs.sh -b main              another branch
++#   scripts/fetch_ci_logs.sh -r 1234567890        one specific run (id from the run's URL)
++#   scripts/fetch_ci_logs.sh -w EDA               only one workflow (CI, EDA, RTL2GDS, Release)
++#
++# Output: ci-logs/<workflow>_<run id>/
++#           <job>/                    each step's full log (1_Set up job.txt, 4_Run make cocotb.txt, ...)
++#           <job>.txt                 the whole job log in one file
++#           artifacts/<name>/         tool outputs (sby logs + traces, yosys logs, results xml, ...)
++#           SUMMARY.txt               every job with its result, and the first error lines of failures
++set -euo pipefail
++cd "$(dirname "$0")/.."
++
++REPO="${REPO:-$(git remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')}"
++BRANCH="$(git rev-parse --abbrev-ref HEAD)"; RUN=""; WF=""; OUT="ci-logs"
++while getopts "b:r:w:o:h" o; do
++  case $o in b) BRANCH=$OPTARG;; r) RUN=$OPTARG;; w) WF=$OPTARG;; o) OUT=$OPTARG;;
++             *) sed -n '2,17p' "$0"; exit 0;; esac
++done
++TOKEN="${GITHUB_TOKEN:-$(cat ~/.config/rs-ssec/token 2>/dev/null || true)}"
++[ -n "$TOKEN" ] || { echo "No token: export GITHUB_TOKEN=... or save it in ~/.config/rs-ssec/token"; exit 2; }
++for t in curl unzip python3; do command -v $t >/dev/null || { echo "missing $t (sudo apt install -y $t)"; exit 2; }; done
++
++API="https://api.github.com/repos/$REPO"
++api() { curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" "$@"; }
++json() { python3 -c "import json,sys; d=json.load(sys.stdin); $1"; }
++
++# which runs: one given id, or the newest run of each workflow on the branch
++if [ -n "$RUN" ]; then
++  runs=$(api "$API/actions/runs/$RUN" | json 'print(d["id"], d["name"].replace(" ","-"), d["conclusion"])')
++else
++  runs=$(api "$API/actions/runs?branch=$BRANCH&per_page=50" | json '
++seen=set()
++for r in d["workflow_runs"]:
++    if r["name"] in seen: continue
++    seen.add(r["name"]); print(r["id"], r["name"].replace(" ","-"), r["conclusion"] or r["status"])')
++fi
++[ -n "$runs" ] || { echo "No runs found for $REPO on branch $BRANCH"; exit 1; }
++
++while read -r id name concl; do
++  [ -n "$WF" ] && [ "$name" != "$WF" ] && continue
++  dir="$OUT/${name}_$id"; rm -rf "$dir"; mkdir -p "$dir/artifacts"
++  echo "== $name run $id ($concl) -> $dir"
++  # all job logs of the run as one zip (GitHub redirects to a short-lived download URL)
++  if api -o "$dir/logs.zip" "$API/actions/runs/$id/logs"; then
++    unzip -q -o "$dir/logs.zip" -d "$dir" && rm "$dir/logs.zip"
++  else
++    echo "   logs not available yet (run still in progress, or older than the retention period)"
++  fi
++  # every artifact of the run
++  api "$API/actions/runs/$id/artifacts?per_page=100" |
++    json '[print(a["name"], a["archive_download_url"]) for a in d["artifacts"] if not a["expired"]]' |
++  while read -r an url; do
++    [ -z "$an" ] && continue
++    api -o "$dir/artifacts/$an.zip" "$url" && unzip -q -o "$dir/artifacts/$an.zip" -d "$dir/artifacts/$an" &&
++      rm "$dir/artifacts/$an.zip" && echo "   artifact: $an"
++  done
++  # per-job results + first errors
++  api "$API/actions/runs/$id/jobs?per_page=100" | json '
++for j in d["jobs"]:
++    print((j["conclusion"] or j["status"]).upper().ljust(10), j["name"])
++    for s in j["steps"]:
++        if s["conclusion"] == "failure": print(" " * 13 + "failed step: " + s["name"])' > "$dir/SUMMARY.txt"
++  {
++    echo; echo "---- first error lines per job log ----"
++    for f in "$dir"/*.txt; do
++      [ "$(basename "$f")" = SUMMARY.txt ] && continue
++      e=$(grep -nE "##\[error\]|ERROR|Error:|FAIL|Assert failed|AssertionError" "$f" | head -5 || true)
++      [ -n "$e" ] && { echo "[$(basename "$f" .txt)]"; echo "$e"; echo; }
++    done
++  } >> "$dir/SUMMARY.txt"
++  sed 's/^/   /' "$dir/SUMMARY.txt" | head -40
++done <<< "$runs"
++echo "Done. Read with: less ci-logs/<workflow>_<id>/<job>.txt   or   grep -rn ERROR ci-logs/"

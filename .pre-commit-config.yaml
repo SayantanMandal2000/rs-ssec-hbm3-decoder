@@ -3,8 +3,9 @@ repos:
     rev: v4.6.0
     hooks:
       - id: trailing-whitespace
-        exclude: ^(verif/tb/tb_rs_ssec_decoder_ft\.v|verif/tb/tb_rs_ssec_decoder_29_27\.v|rtl/gf16_cmul_bank_cse_p1[79]\.v)$
+        exclude: ^(verif/tb/tb_rs_ssec_decoder_ft\.v|verif/tb/tb_rs_ssec_decoder_29_27\.v|rtl/gf16_cmul_bank_cse_p1[79]\.v|supplements/.*\.patch)$
       - id: end-of-file-fixer
+        exclude: ^supplements/.*\.patch$   # patches are kept byte-exact
       - id: check-yaml
       - id: check-added-large-files
         args: [--maxkb=2048]
