@@ -94,3 +94,12 @@ with a PASS/FAIL table. `make logs` shows that table for the newest run.
 `VERBOSE=0` shows only the pass/fail lines on screen (the logs stay complete); `NO_LOG=1`
 skips the log files. In CI the same targets run, the output appears in the job log, and
 `logs/ci/` is uploaded as a `logs-<job>` artifact on every run, pass or fail.
+
+## Equivalence engines
+
+`make equiv` proves each miter's `mismatch` output constant 0 (flow/equiv/equiv_miters.v).
+Default `ENGINE=auto`: Yosys flattens the miter to an AIG and **ABC `iprove`** proves it
+(SAT sweeping merges equal internal nodes first, so the XOR-heavy CSE logic collapses);
+if ABC errors or gives up, **Yosys `sat`** is tried; a counterexample is never retried.
+`ENGINE=abc` / `ENGINE=sat` force one engine, `TIMEOUT=<s>` overrides the per-check limit.
+Per-engine logs: `build/equiv/<check>.{abc,sat}.log`; the AIG is kept as `<check>.aig`.

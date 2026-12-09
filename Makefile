@@ -88,7 +88,7 @@ formal:            ## SymbiYosys: bounded proofs of protocol/flag/latency/counte
 	@$(LOG) formal -- flow/formal/run_sby.sh $(TASKS)
 
 equiv:             ## Yosys SAT proof that Mod 1 (CSE) is equivalent to the paper's multipliers
-	@$(LOG) equiv -- flow/equiv/run_equiv.sh
+	@$(LOG) equiv -- bash flow/equiv/run_equiv.sh
 
 oss:               ## whole open-source flow: elab, lint, sims (Icarus + Verilator), coverage, synth, equiv, formal
 	@$(MAKE) -k elab lint sim sim-verilator cov synth-yosys equiv formal; rc=$$?; $(LOG) --summary; exit $$rc
