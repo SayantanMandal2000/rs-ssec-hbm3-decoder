@@ -11,7 +11,7 @@ ifndef RUN_ID
 RUN_ID  := $(shell date +%Y%m%d-%H%M%S)
 endif
 export RUN_ID VERBOSE NO_LOG
-LOG     := scripts/logrun.sh
+LOG     := bash scripts/logrun.sh
 
 .PHONY: help install test test-all lint lint-verible lint-py fmt gen sim sim-verilator sim-xsim sim-sva waves cocotb \
         logs synth-yosys sky130 formal equiv oss openlane experiments experiments-quick plots results reproduce synth \
